@@ -1,6 +1,6 @@
 /**
  * @file ex01.c
- * @author your name (you@domain.com)
+ * @author Jianing (jou32@wisc.edu)
  * @brief 
  * @version 0.1
  * @date 2025-06-30
