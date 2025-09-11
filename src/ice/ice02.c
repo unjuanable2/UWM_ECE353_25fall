@@ -49,6 +49,14 @@ void app_init_hw(void)
     printf("* Name:%s\n\r", NAME);
     printf("**************************************************\n\r");
 
+    /* initialize LCD */
+    rslt = lcd_initialize();
+    if(rslt != CY_RSLT_SUCCESS)
+    {
+        printf("LCD initialization failed with error: %d\n", rslt);
+        CY_ASSERT(0);
+    }
+
 }
 
 /*****************************************************************************/
@@ -60,9 +68,9 @@ void app_init_hw(void)
  */
 void app_main(void)
 {
-    
     while(1)
     {
+        lcd_draw_time(21,11);
     }
 }
 #endif
