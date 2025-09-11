@@ -20,6 +20,28 @@
 *******************************************************************************/
 __STATIC_INLINE void lcd_write_cmd_u8(uint8_t DL)
 {
+  // 1. CSX goes low to select the LCD
+  // method1: cyhal_gpio_write(PIN_LCD_CSX, 0);
+  // method2: PORT_LCD_CSX->OUT &= ~MASK_LCD_CSX;
+  PORT_LCD_CSX->OUT_CLR = MASK_LCD_CSX;
+
+  // 2. DCX goes low to select the command register
+  PORT_LCD_DCX->OUT_CLR = MASK_LCD_DCX;
+
+  // 3. 1byte of data is plaed on the data bus
+  PORT_LCD_DATA->OUT = DL;
+
+  // 4. WRX goes low to write the data into the LCD
+  PORT_LCD_WRX->OUT_CLR = MASK_LCD_WRX;
+
+  // 5. WRX goes high to complete the write
+  PORT_LCD_WRX->OUT_SET = MASK_LCD_WRX;
+
+  // 6. DCX goes high to indicate the end of sending a command, next send is data
+  PORT_LCD_DCX->OUT_SET = MASK_LCD_DCX;
+
+  // 7. CSX goes high to de-select the LCD
+  PORT_LCD_CSX->OUT_SET = MASK_LCD_CSX;
 }
 
 /*******************************************************************************
@@ -31,18 +53,55 @@ __STATIC_INLINE void lcd_write_cmd_u8(uint8_t DL)
 *******************************************************************************/
 __STATIC_INLINE void  lcd_write_data_u8 (uint8_t x)
 {
+  // 1. CSX goes low to select the LCD
+  PORT_LCD_CSX->OUT_CLR = MASK_LCD_CSX;
+
+  // 2. DCX remains at 1 to indicate that we are sending data
+  
+  // 3. 1byte of data is placed on the data bus
+  PORT_LCD_DATA->OUT = x;
+
+  // 4. WRX goes low to write the data into the LCD
+  PORT_LCD_WRX->OUT_CLR = MASK_LCD_WRX;
+
+  // 5. WRX goes high to complete the write
+  PORT_LCD_WRX->OUT_SET = MASK_LCD_WRX;
+
+  // 6. CSX goes high to de-select the LCD
+  PORT_LCD_CSX->OUT_SET = MASK_LCD_CSX;
 }
 
 /*******************************************************************************
 * Function Name: lcd_write_data_u16
 ********************************************************************************
-* Summary:
+* Summary: Writes 16-bits of data to the specified LCD characteristic
 * Return:
 *  Nothing
 *******************************************************************************/
 //write  data word
 __STATIC_INLINE void  lcd_write_data_u16(uint16_t y)
 {
+  // 1. CSX goes low to select the LCD
+  PORT_LCD_CSX->OUT_CLR = MASK_LCD_CSX;
+
+  // 2. DCX remains at 1 to indicate that we are sending data
+  
+  // 3. MSB byte (1byte) of data is placed on the data bus
+  PORT_LCD_DATA->OUT = y >> 8; //MSB
+  // 4. WRX goes low to write the data into the LCD
+  PORT_LCD_WRX->OUT_CLR = MASK_LCD_WRX;
+  // 5. WRX goes high to complete the write
+  PORT_LCD_WRX->OUT_SET = MASK_LCD_WRX;
+
+  // 6. LSB byte (1byte) of data is placed on the data bus
+  PORT_LCD_DATA->OUT = y & 0x00FF; //LSB
+  // 7. WRX goes low to write the data into the LCD
+  PORT_LCD_WRX->OUT_CLR = MASK_LCD_WRX;
+  // 8. WRX goes high to complete the write
+  PORT_LCD_WRX->OUT_SET = MASK_LCD_WRX;
+  
+  // 9. CSX goes high to de-select the LCD
+  PORT_LCD_CSX->OUT_SET = MASK_LCD_CSX;
 }
 
 /*******************************************************************************
@@ -56,7 +115,7 @@ __STATIC_INLINE void  lcd_write_data_u16(uint16_t y)
 *******************************************************************************/
 void lcd_set_pos(uint16_t x0,uint16_t x1,uint16_t y0,uint16_t y1)
 {
-   lcd_write_cmd_u8(LCD_CMD_SET_COLUMN_ADDR);
+  lcd_write_cmd_u8(LCD_CMD_SET_COLUMN_ADDR);
   lcd_write_data_u16(x0);
   lcd_write_data_u16(x1);
   lcd_write_cmd_u8(LCD_CMD_SET_PAGE_ADDR);
@@ -156,8 +215,7 @@ static void lcd_get_coordinates(
 * Returns:
 *  Nothing
 *******************************************************************************/
-void lcd_draw_rectangle
-  (
+void lcd_draw_rectangle(
   uint16_t x_start,                 // X coordinate starting address
   uint16_t y_start,                 // Y coordinate starting address
   uint16_t width_pixels,            // image width
@@ -288,7 +346,7 @@ void lcd_draw_image(
 * Function Name: lcd_config_screen
 ********************************************************************************
 * Summary: After the configuration of the gpio pins, this function configures
-*          the internal LCD controller chip.
+*          the internal LCD controller chip: set up R within LCD controller
 * Returns:
 *  Nothing
 *******************************************************************************/
@@ -421,7 +479,31 @@ void lcd_config_screen(void)
 *******************************************************************************/
 cy_rslt_t lcd_config_gpio(void)
 {
-  cy_rslt_t rslt = CY_RSLT_SUCCESS;
+  cy_rslt_t rslt;
+
+  rslt = cyhal_gpio_init(PIN_LCD_DATA0, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; }
+  rslt = cyhal_gpio_init(PIN_LCD_DATA1, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; } 
+  rslt = cyhal_gpio_init(PIN_LCD_DATA2, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; }  
+  rslt = cyhal_gpio_init(PIN_LCD_DATA3, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; }  
+  rslt = cyhal_gpio_init(PIN_LCD_DATA4, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; } 
+  rslt = cyhal_gpio_init(PIN_LCD_DATA5, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; }
+  rslt = cyhal_gpio_init(PIN_LCD_DATA6, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; }
+  rslt = cyhal_gpio_init(PIN_LCD_DATA7, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; }
+
+  rslt = cyhal_gpio_init(PIN_LCD_CSX, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; }
+  rslt = cyhal_gpio_init(PIN_LCD_DCX, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; }
+  rslt = cyhal_gpio_init(PIN_LCD_WRX, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+  if(rslt != CY_RSLT_SUCCESS) { return rslt; }
 
   return rslt;
 }

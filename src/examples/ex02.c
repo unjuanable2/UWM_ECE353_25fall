@@ -49,6 +49,15 @@ void app_init_hw(void)
     printf("* Time: %s\n\r", __TIME__);
     printf("* Name:%s\n\r", NAME);
     printf("**************************************************\n\r");
+
+    /* initialize LCD */
+    rslt = lcd_initialize();
+    if(rslt != CY_RSLT_SUCCESS)
+    {
+        printf("LCD initialization failed with error: %d\n", rslt);
+        CY_ASSERT(0);
+    }
+    
 }
 
 /*****************************************************************************/
@@ -60,5 +69,9 @@ void app_init_hw(void)
  */
 void app_main(void)
 {
+    while(1)
+    {
+        lcd_draw_rectangle(120, 160, 80, 80, LCD_COLOR_RED, true);
+    }
 }
 #endif

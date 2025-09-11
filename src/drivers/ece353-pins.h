@@ -46,7 +46,27 @@
 /***************************************************************************/
 /* LCD                                                                     */
 /***************************************************************************/
+#define PIN_LCD_DATA0  P2_0 // 8bits data bus
+#define PIN_LCD_DATA1  P2_1
+#define PIN_LCD_DATA2  P2_2
+#define PIN_LCD_DATA3  P2_3
+#define PIN_LCD_DATA4  P2_4
+#define PIN_LCD_DATA5  P2_5
+#define PIN_LCD_DATA6  P2_6
+#define PIN_LCD_DATA7  P2_7
 
+#define PIN_LCD_CSX     P1_0
+#define PIN_LCD_DCX     P1_1
+#define PIN_LCD_WRX     P1_2
+
+#define MASK_LCD_CSX  (1 << 0)
+#define MASK_LCD_DCX  (1 << 1)
+#define MASK_LCD_WRX  (1 << 2)
+
+#define PORT_LCD_DATA  GPIO_PRT2
+#define PORT_LCD_CSX   GPIO_PRT1
+#define PORT_LCD_DCX   GPIO_PRT1
+#define PORT_LCD_WRX   GPIO_PRT1
 /***************************************************************************/
 /* BUZZER                                                                  */
 /***************************************************************************/
