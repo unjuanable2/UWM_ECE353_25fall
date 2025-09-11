@@ -14,7 +14,6 @@
 /* 
 **  Font data for Atlanta 36pt
 */
-
 const uint8_t FONT_NUM_LARGE_BITMAPS[] = 
 {
 	/* @0 '0' (30 pixels wide) */
@@ -468,10 +467,10 @@ const FONT_CHAR_INFO FONT_CHAR_INFO_LARGE_NUMBERS[] =
 	{30, 38, 608}, 		/* 4 */ 
 	{30, 38, 760}, 		/* 5 */ 
 	{30, 38, 912}, 		/* 6 */ 
-	{30, 38, 1064}, 		/* 7 */ 
-	{30, 38, 1216}, 		/* 8 */ 
-	{30, 38, 1368}, 		/* 9 */ 
-	{30, 38, 1520}, 		/* : */ 
+	{30, 38, 1064}, 	/* 7 */ 
+	{30, 38, 1216}, 	/* 8 */ 
+	{30, 38, 1368}, 	/* 9 */ 
+	{30, 38, 1520}, 	/* : */ 
 };
 
 /* 
@@ -3379,14 +3378,22 @@ void lcd_draw_time(uint8_t minutes, uint8_t seconds)
 	for (uint8_t i = 0; i < 5; i++)
 	{
 	    lcd_draw_image(
+		  	// x_start
     	    locations[i],
+			// y_start
     	    LCD_VERTICAL_CENTER,
+			// width
     	    FONT_CHAR_INFO_LARGE_NUMBERS[digits[i]].width,
+			// height
     	    FONT_CHAR_INFO_LARGE_NUMBERS[digits[i]].height,
+			// const uint8_t *image
     	    FONT_NUM_LARGE_BITMAPS + FONT_CHAR_INFO_LARGE_NUMBERS[digits[i]].offset,
+			// image foreground color
     	    LCD_COLOR_WHITE,
+			// image background color
     	    LCD_COLOR_BLACK,
-    	   true 
+			// if centered
+    	    true 
     	);
 	}
 }
