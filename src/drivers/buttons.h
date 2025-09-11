@@ -19,18 +19,20 @@
 #include "ece353-events.h"
 #include "timer.h"
 
-typedef enum {
+// used to Determine which button the user is trying to interface with
+typedef enum { 
     BUTTON_SW1 = 0,
-    BUTTON_SW2,
-    BUTTON_SW3,
+    BUTTON_SW2, // 1
+    BUTTON_SW3, // 2
 } ece353_button_t;
 
+// used to Determine the state of the button
 typedef enum {
     BUTTON_STATE_FALLING_EDGE = 0,
-    BUTTON_STATE_LOW,
-    BUTTON_STATE_HIGH,
-    BUTTON_STATE_RISING_EDGE,
-} button_state_t;
+    BUTTON_STATE_LOW, // 1
+    BUTTON_STATE_HIGH, // 2
+    BUTTON_STATE_RISING_EDGE, // 3
+} ece353_button_state_t;
 
 // Function to initialize the buttons
 cy_rslt_t buttons_init_gpio(void);
@@ -39,8 +41,7 @@ cy_rslt_t buttons_init_gpio(void);
 cy_rslt_t buttons_init_timer(void);
 
 // Function to read the state of a specific button
-button_state_t buttons_get_state(ece353_button_t button);
-
-
+ece353_button_state_t buttons_get_state(ece353_button_t button);
+// ece353_button_t button: Which button is being read using the enum you defined
 
 #endif
