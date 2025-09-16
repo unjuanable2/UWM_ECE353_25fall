@@ -52,6 +52,22 @@ void app_init_hw(void)
     printf("* Name:%s\n\r", NAME);
     printf("**************************************************\n\r");
 
+    // Initialize the buttons
+    rslt = buttons_init_gpio();
+    if (rslt != CY_RSLT_SUCCESS){
+        printf("Error: buttons_init_gpio failed\r\n");
+        for(int i=0; i<1000000 ;i++); // delay for a while
+        CY_ASSERT(0);
+    }
+
+    // Initialize the timer for button debouncing
+    rslt = buttons_init_timer();
+    if (rslt != CY_RSLT_SUCCESS){
+        printf("Error: buttons_init_timer failed\r\n");
+        for(int i=0; i<1000000 ;i++); // delay for a while
+        CY_ASSERT(0);
+    }
+
 }
 
 /*****************************************************************************/
@@ -65,6 +81,19 @@ void app_main(void)
 {
     while (1)
     {
+        /* check ECE353_Events button presses */
+        if(ECE353_Events.sw1 == 1){
+            ECE353_Events.sw1 = 0; // clear event flag
+            printf("SW1 Pressed!\n");
+        }
+        if(ECE353_Events.sw2 == 1){
+            ECE353_Events.sw2 = 0; // clear event flag
+            printf("SW2 Pressed!\n");
+        } 
+        if(ECE353_Events.sw3 == 1){
+            ECE353_Events.sw3 = 0; // clear event flag
+            printf("SW3 Pressed!\n");
+        }
     }
 }
 #endif

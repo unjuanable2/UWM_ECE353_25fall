@@ -23,7 +23,14 @@ char APP_DESCRIPTION[] = "ECE353: ICE 03 - Timer Interrupts/Debounce Buttons";
 /*****************************************************************************/
 /* Global Variables                                                          */
 /*****************************************************************************/
-
+// define an enumerated type for each of the states in the FSM
+typedef enum {
+    STATE_INIT,       // 初始状态（红色）
+    STATE_SW1_DET,    // 检测到 SW1，红蓝灯
+    STATE_SW2_DET_1,  // 第一次检测 SW2，蓝灯
+    STATE_SW2_DET_2,  // 第二次检测 SW2，蓝+绿灯
+    STATE_SW3_DET     // 检测到 SW3，绿灯
+} fsm_state_t;
 /*****************************************************************************/
 /* Function Declarations                                                     */
 /*****************************************************************************/
@@ -50,6 +57,23 @@ void app_init_hw(void)
     printf("* Name:%s\n\r", NAME);
     printf("**************************************************\n\r");
 
+    // initialize the LEDs: enable the pins connected to the RGB LEDs as outputs
+    if (leds_init_gpio() != CY_RSLT_SUCCESS){
+        printf("Error: leds_init_gpio() failed\r\n");
+        CY_ASSERT(0);
+    }
+
+    // initialize the buttons: enable the pins connected to SW1, SW2, and SW3 as inputs
+    if (buttons_init_gpio() != CY_RSLT_SUCCESS){
+        printf("Error: buttons_init_gpio() failed\r\n");
+        CY_ASSERT(0);
+    }
+
+    // initialize the timer for button debouncing
+    if (buttons_init_timer() != CY_RSLT_SUCCESS){
+        printf("Error: buttons_init_timer() failed\r\n");
+        CY_ASSERT(0);
+    }
 }
 
 /*****************************************************************************/
@@ -61,8 +85,78 @@ void app_init_hw(void)
  */
 void app_main(void)
 {
-    while(1)
-    {
+    fsm_state_t current_state = STATE_INIT;   // 系统启动时在 INIT
+
+    while(1){
+        switch(current_state){
+            case STATE_INIT:
+                // turn on RED LED
+                leds_set_state(LED_RED, ON);
+                leds_set_state(LED_GREEN, OFF);
+                leds_set_state(LED_BLUE, OFF);
+                // state transition conditions
+                if (buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE
+                    || buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
+                    current_state = STATE_INIT;
+                } else if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE){
+                    current_state = STATE_SW1_DET;
+                }
+                break;
+
+            case STATE_SW1_DET:
+                // turn on red&blue LEDs
+                leds_set_state(LED_RED, ON);
+                leds_set_state(LED_BLUE, ON);
+                leds_set_state(LED_GREEN, OFF);
+                // state transition conditions
+                if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE
+                    || buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
+                    current_state = STATE_INIT;
+                } else if (buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE){
+                    current_state = STATE_SW2_DET_1;
+                }
+            
+            case STATE_SW2_DET_1:
+                // turn on blue LED
+                leds_set_state(LED_RED, OFF);
+                leds_set_state(LED_BLUE, ON);
+                leds_set_state(LED_GREEN, OFF);
+                // state transition conditions
+                if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE
+                    || buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
+                    current_state = STATE_INIT;
+                } else if (buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE){
+                    current_state = STATE_SW2_DET_2;
+                }
+                break;
+
+            case STATE_SW2_DET_2:
+                // turn on blue&green LEDs;
+                leds_set_state(LED_RED, OFF);
+                leds_set_state(LED_BLUE, ON);   
+                leds_set_state(LED_GREEN, ON);
+                // state transition conditions
+                if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE
+                    || buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE){
+                    current_state = STATE_INIT;
+                } else if (buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
+                    current_state = STATE_SW3_DET;
+                }
+                break;
+
+            case STATE_SW3_DET:
+                // turn on green LED
+                leds_set_state(LED_RED, OFF);
+                leds_set_state(LED_BLUE, OFF);
+                leds_set_state(LED_GREEN, ON);
+                // state transition conditions
+                if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE
+                    || buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE
+                    || buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
+                        current_state = STATE_INIT;
+                    }
+                break;
+        }
     }
 }
 #endif

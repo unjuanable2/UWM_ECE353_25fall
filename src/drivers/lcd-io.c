@@ -171,8 +171,7 @@ static void lcd_get_coordinates(
   uint16_t  *y1,
   bool      centered)
 {
-  if(centered)
-  {
+  if(centered){
     // Set the left Col to be the center point minus half the width
     *x0 = x_start - (x_len/2);
 
@@ -180,8 +179,7 @@ static void lcd_get_coordinates(
     *x1 = x_start + (x_len/2);
 
     // Account for a width that is an even number
-    if( (x_len & 0x01) == 0x00)
-    {
+    if( (x_len & 0x01) == 0x00){
         *x1 = *x1 - 1;
     }
 
@@ -192,14 +190,10 @@ static void lcd_get_coordinates(
     *y1 = y_start  + (y_len/2) ;
 
     // Account for a height that is an  number
-    if( (y_len & 0x01) == 0x00)
-    {
+    if( (y_len & 0x01) == 0x00){
         *y1 = *y1 - 1;
     }
-
-  }
-  else 
-  {
+  } else {
     *x0 = x_start;
     *x1 = x_start + x_len -1;
     *y0 = y_start;
@@ -213,7 +207,7 @@ static void lcd_get_coordinates(
 ********************************************************************************
 * Summary: Draws a rectangle starting at x_start,y_start.
 * Returns:
-*  Nothing
+* Nothing
 *******************************************************************************/
 void lcd_draw_rectangle(
   uint16_t x_start,                 // X coordinate starting address
@@ -315,30 +309,25 @@ void lcd_draw_image(
   lcd_set_pos(x0, x1, y0, y1);
 
   bytes_per_row = width_pixels / 8;
-  if( (width_pixels % 8) != 0)
-  {
+  if( (width_pixels % 8) != 0){
     bytes_per_row++;
   }
 
-  for (i=0;i< height_pixels ;i++)
-  {
-        for(j= 0; j < width_pixels; j++)
-        {
-            if( (j %8) == 0)
-            {
-              byte_index = (i*bytes_per_row) + j/8;
-              data = image[byte_index];
-            }
-            if ( data & 0x80)
-            {
-                lcd_write_data_u16(fColor);
-            }
-            else
-            {
-                lcd_write_data_u16(bColor);
-            }
-            data  = data << 1;
-        }
+  for (i=0; i<height_pixels; i++){
+    for(j=0; j<width_pixels; j++){
+      if( (j%8) == 0){
+        byte_index = (i*bytes_per_row) + j/8;
+        data = image[byte_index];
+      }
+
+      if (data & 0x80){
+        lcd_write_data_u16(fColor);
+      }else{
+        lcd_write_data_u16(bColor);
+      }
+      
+      data = data << 1;
+    }
   }
 }
 

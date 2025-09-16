@@ -43,8 +43,65 @@ cy_rslt_t buttons_init_gpio(void)
     return CY_RSLT_SUCCESS;
 }
 
+static cyhal_timer_t button_timer; // Timer object for button debouncing
+static cyhal_timer_cfg_t button_timer_cfg; // Timer configuration for button debouncing
+// Only func in this file can access these two variables
+
+// Timer interrupt handler for button debouncing
+// This function can be used to handle timer events if needed
+static void button_timer_handler(void *arg, cyhal_timer_event_t event){
+    static uint8_t button_counts[3]={0,0,0}; // Array to hold counts for each button
+    // keep track of the previous state of an IO pin inside of the timer interrupt handler without using a global variable
+    // static 变量在函数的多次调用之间保持其值
+    
+    uint8_t sw1 = PORT_BUTTON_SW1->IN & MASK_BUTTON_PIN_SW1; // =0 pressed, =1 not pressed
+    uint8_t sw2 = PORT_BUTTON_SW2->IN & MASK_BUTTON_PIN_SW2;
+    uint8_t sw3 = PORT_BUTTON_SW3->IN & MASK_BUTTON_PIN_SW3;
+
+    if(sw1 ==0){ // SW1 pressed
+        button_counts[0]++;
+
+        if(button_counts[0]==5){ // Debounce threshold
+            ECE353_Events.sw1 = 1; // Set event flag for SW1 press
+        }
+    } else { // SW1 not pressed
+        button_counts[0]=0; // Reset count if not pressed
+    }
+
+    if(sw2 ==0){ // SW2 pressed
+        button_counts[1]++;
+
+        if(button_counts[1]==5){ // Debounce threshold
+            ECE353_Events.sw2 = 1; // Set event flag for SW2 press
+        }
+    } else { // SW2 not pressed
+        button_counts[1]=0; // Reset count if not pressed
+    }
+
+    if(sw3 ==0){ // SW3 pressed
+        button_counts[2]++;
+
+        if(button_counts[2]==5){ // Debounce threshold
+            ECE353_Events.sw3 = 1; // Set event flag for SW3 press
+        }
+    } else { // SW3 not pressed
+        button_counts[2]=0; // Reset count if not pressed
+    }
+}
+
 // Function to initialize the timer for button debouncing
-//cy_rslt_t buttons_init_timer(void)
+cy_rslt_t buttons_init_timer(void){
+    // Initialize the timer for button debouncing for a period of 5ms
+    int ticks = 500000; // Number of ticks for 100us at 100MHz
+    // set timer period = ticks / frequency = 5e-3 s
+    // timer frequency = 100MHz = e8 Hz
+
+    return timer_init(&button_timer, &button_timer_cfg, ticks, button_timer_handler);
+    // 用 定时器timer 中断interrupt, 每隔5ms采样一次按键。
+    // 在 中断服务例程/interrupt service routine/ISR 中，ISR 可以通过维护一个计数器来跟踪按钮保持稳定状态的时间:
+    // - 如果按钮正在弹跳（逻辑值在1和0之间交替）：计数器将重置为 0
+    // - 如果状态连续几次相同（按钮状态保持不变并持续足够数量的样本）：更新全局标志或变量，以指示发生了有效的按钮按下/释放。
+}
 
 
 // Function to read the state of a specific button
