@@ -83,79 +83,87 @@ void app_init_hw(void)
  * @brief
  * This function implements the behavioral requirements for the ICE
  */
-void app_main(void)
-{
+void app_main(void){
     fsm_state_t current_state = STATE_INIT;   // 系统启动时在 INIT
 
     while(1){
-        switch(current_state){
-            case STATE_INIT:
-                // turn on RED LED
-                leds_set_state(LED_RED, ON);
-                leds_set_state(LED_GREEN, OFF);
-                leds_set_state(LED_BLUE, OFF);
-                // state transition conditions
-                if (buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE
-                    || buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
-                    current_state = STATE_INIT;
-                } else if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE){
-                    current_state = STATE_SW1_DET;
-                }
-                break;
-
-            case STATE_SW1_DET:
-                // turn on red&blue LEDs
-                leds_set_state(LED_RED, ON);
-                leds_set_state(LED_BLUE, ON);
-                leds_set_state(LED_GREEN, OFF);
-                // state transition conditions
-                if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE
-                    || buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
-                    current_state = STATE_INIT;
-                } else if (buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE){
-                    current_state = STATE_SW2_DET_1;
-                }
-            
-            case STATE_SW2_DET_1:
-                // turn on blue LED
-                leds_set_state(LED_RED, OFF);
-                leds_set_state(LED_BLUE, ON);
-                leds_set_state(LED_GREEN, OFF);
-                // state transition conditions
-                if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE
-                    || buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
-                    current_state = STATE_INIT;
-                } else if (buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE){
-                    current_state = STATE_SW2_DET_2;
-                }
-                break;
-
-            case STATE_SW2_DET_2:
-                // turn on blue&green LEDs;
-                leds_set_state(LED_RED, OFF);
-                leds_set_state(LED_BLUE, ON);   
-                leds_set_state(LED_GREEN, ON);
-                // state transition conditions
-                if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE
-                    || buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE){
-                    current_state = STATE_INIT;
-                } else if (buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
-                    current_state = STATE_SW3_DET;
-                }
-                break;
-
-            case STATE_SW3_DET:
-                // turn on green LED
-                leds_set_state(LED_RED, OFF);
-                leds_set_state(LED_BLUE, OFF);
-                leds_set_state(LED_GREEN, ON);
-                // state transition conditions
-                if (buttons_get_state(BUTTON_SW1) == BUTTON_STATE_FALLING_EDGE
-                    || buttons_get_state(BUTTON_SW2) == BUTTON_STATE_FALLING_EDGE
-                    || buttons_get_state(BUTTON_SW3) == BUTTON_STATE_FALLING_EDGE){
+        if(ECE353_Events.sw1 || ECE353_Events.sw2 || ECE353_Events.sw3){
+            /* FSM */
+            switch(current_state){
+                case STATE_INIT:
+                    if (ECE353_Events.sw1){
+                        current_state = STATE_SW1_DET;
+                    } else if (ECE353_Events.sw2 || ECE353_Events.sw3){
                         current_state = STATE_INIT;
                     }
-                break;
+                    break;
+                case STATE_SW1_DET:
+                    if (ECE353_Events.sw2){
+                        current_state = STATE_SW2_DET_1;
+                    } else if (ECE353_Events.sw1 || ECE353_Events.sw3){
+                        current_state = STATE_INIT;
+                    }
+                    break;
+                case STATE_SW2_DET_1:
+                    if (ECE353_Events.sw2){
+                        current_state = STATE_SW2_DET_2;
+                    } else if (ECE353_Events.sw3 || ECE353_Events.sw1){
+                        current_state = STATE_INIT;
+                    }
+                    break;
+                case STATE_SW2_DET_2:
+                    if (ECE353_Events.sw3){
+                        current_state = STATE_SW3_DET;
+                    } else if (ECE353_Events.sw1 || ECE353_Events.sw2){
+                        current_state = STATE_INIT;
+                    }
+                    break;
+                case STATE_SW3_DET:
+                    if (ECE353_Events.sw1 || ECE353_Events.sw2 || ECE353_Events.sw3){
+                        current_state = STATE_INIT;
+                    }
+                    break;
+                default:
+                    printf("ICE03: Unknown state\r\n");
+                    // reset the state machine
+                    current_state = STATE_INIT;
+            }
+
+            /* update LEDs based on current state */
+            switch(current_state){
+                case STATE_INIT:
+                    // turn on RED LED
+                    leds_set_state(LED_RED, ON);
+                    leds_set_state(LED_GREEN, OFF);
+                    leds_set_state(LED_BLUE, OFF);
+                    break;
+                case STATE_SW1_DET:
+                    // turn on red&blue LEDs
+                    leds_set_state(LED_RED, ON);
+                    leds_set_state(LED_BLUE, ON);
+                    leds_set_state(LED_GREEN, OFF);
+                    break;
+                case STATE_SW2_DET_1:
+                    // turn on blue LED
+                    leds_set_state(LED_RED, OFF);
+                    leds_set_state(LED_BLUE, ON);
+                    leds_set_state(LED_GREEN, OFF);
+                    break;
+                case STATE_SW2_DET_2:
+                    // turn on blue&green LEDs;
+                    leds_set_state(LED_RED, OFF);
+                    leds_set_state(LED_BLUE, ON);   
+                    leds_set_state(LED_GREEN, ON);
+                    break;
+                case STATE_SW3_DET:
+                    // turn on green LED
+                    leds_set_state(LED_RED, OFF);
+                    leds_set_state(LED_BLUE, OFF);
+                    leds_set_state(LED_GREEN, ON);
+                    break;
+                default:
+                    break;
+            }
         }
     }
 }
