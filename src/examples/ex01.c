@@ -53,11 +53,10 @@ void app_init_hw(void)
     printf("**************************************************\n\r");
 
     // <<=== (PIN_LED_GREEN <=> P9.2)
-    // Initialize P9.2: multiplexed as GPIO, output, strong drive mode, initial value = false (low)
+    // Initialize P9.2: multiplexed as GPIO, output, strong drive mode, initial value = 1 (active-low)
     printf("Initializing P9.2 as GPIO Output (Strong Drive Mode)\r\n");
-    rst = cyhal_gpio_init(PIN_LED_GREEN, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 0);
-    if (rst != CY_RSLT_SUCCESS)
-    {
+    rst = cyhal_gpio_init(PIN_LED_GREEN, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+    if (rst != CY_RSLT_SUCCESS){
         printf("Error: cyhal_gpio_init P9_2 failed\r\n");
         CY_ASSERT(0);
     }
@@ -77,15 +76,23 @@ void app_main(void)
     while (1)
     {
         // turn GREEN LED on
-        // method 1: cyhal_gpio_write(PIN_LED_GREEN, 1);
-        // method 2: PORT_LED_GREEN->OUT |= MASK_LED_GREEN;
-        REG_OUT_LED_GREEN |= MASK_LED_GREEN;
+        // method 1: 
+        cyhal_gpio_write(PIN_LED_GREEN, 1);
+        // method 2: 
+        // PORT_LED_GREEN->OUT |= MASK_LED_GREEN;
+        // method 3:
+        // REG_OUT_LED_GREEN |= MASK_LED_GREEN;
+        
         cyhal_system_delay_ms(500);
 
         // turn GREEN LED off
-        // method 1: cyhal_gpio_write(PIN_LED_GREEN, 0);
-        // method 2: PORT_LED_GREEN->OUT &= ~MASK_LED_GREEN;
-        REG_OUT_LED_GREEN &= ~MASK_LED_GREEN;
+        // method 1: 
+        cyhal_gpio_write(PIN_LED_GREEN, 0);
+        // method 2: 
+        // PORT_LED_GREEN->OUT &= ~MASK_LED_GREEN;
+        // method 3:
+        // REG_OUT_LED_GREEN &= ~MASK_LED_GREEN;
+        
         cyhal_system_delay_ms(500);
     }
 }

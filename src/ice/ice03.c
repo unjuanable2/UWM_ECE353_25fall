@@ -84,7 +84,7 @@ void app_init_hw(void)
  * This function implements the behavioral requirements for the ICE
  */
 void app_main(void){
-    fsm_state_t current_state = STATE_INIT;   // 系统启动时在 INIT
+    static fsm_state_t current_state = STATE_INIT;   // 系统启动时在 INIT
 
     while(1){
         if(ECE353_Events.sw1 || ECE353_Events.sw2 || ECE353_Events.sw3){
@@ -93,34 +93,76 @@ void app_main(void){
                 case STATE_INIT:
                     if (ECE353_Events.sw1){
                         current_state = STATE_SW1_DET;
-                    } else if (ECE353_Events.sw2 || ECE353_Events.sw3){
+                        printf("ICE03: SW1 Detected in state INIT\r\n");
+                        ECE353_Events.sw1 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw2){
                         current_state = STATE_INIT;
+                        printf("ICE03: SW2 Detected in state INIT\r\n");
+                        ECE353_Events.sw2 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw3){
+                        current_state = STATE_INIT; 
+                        printf("ICE03: SW3 Detected in state INIT\r\n");
+                        ECE353_Events.sw3 = 0; // clear the event flag
                     }
                     break;
                 case STATE_SW1_DET:
                     if (ECE353_Events.sw2){
                         current_state = STATE_SW2_DET_1;
-                    } else if (ECE353_Events.sw1 || ECE353_Events.sw3){
+                        printf("ICE03: SW2 Detected in state SW1_DET\r\n");
+                        ECE353_Events.sw2 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw1){
                         current_state = STATE_INIT;
+                        printf("ICE03: SW1 Detected in state SW1_DET\r\n");
+                        ECE353_Events.sw1 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw3){
+                        current_state = STATE_INIT;
+                        printf("ICE03: SW3 Detected in state SW1_DET\r\n");
+                        ECE353_Events.sw3 = 0; // clear the event flag
                     }
                     break;
                 case STATE_SW2_DET_1:
                     if (ECE353_Events.sw2){
                         current_state = STATE_SW2_DET_2;
-                    } else if (ECE353_Events.sw3 || ECE353_Events.sw1){
+                        printf("ICE03: SW2 Detected in state SW2_DET_1\r\n");
+                        ECE353_Events.sw2 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw1){
                         current_state = STATE_INIT;
+                        printf("ICE03: SW1 Detected in state SW2_DET_1\r\n");
+                        ECE353_Events.sw1 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw3){
+                        current_state = STATE_INIT;
+                        printf("ICE03: SW3 Detected in state SW2_DET_1\r\n");
+                        ECE353_Events.sw3 = 0; // clear the event flag
                     }
                     break;
                 case STATE_SW2_DET_2:
                     if (ECE353_Events.sw3){
                         current_state = STATE_SW3_DET;
-                    } else if (ECE353_Events.sw1 || ECE353_Events.sw2){
+                        printf("ICE03: SW3 Detected in state SW2_DET_2\r\n");
+                        ECE353_Events.sw3 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw1){
                         current_state = STATE_INIT;
+                        printf("ICE03: SW1 Detected in state SW2_DET_2\r\n");
+                        ECE353_Events.sw1 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw2){
+                        current_state = STATE_INIT;
+                        printf("ICE03: SW2 Detected in state SW2_DET_2\r\n");
+                        ECE353_Events.sw2 = 0; // clear the event flag
                     }
                     break;
                 case STATE_SW3_DET:
-                    if (ECE353_Events.sw1 || ECE353_Events.sw2 || ECE353_Events.sw3){
+                    if (ECE353_Events.sw1){
                         current_state = STATE_INIT;
+                        printf("ICE03: SW1 Detected in state SW3_DET\r\n");
+                        ECE353_Events.sw1 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw2){
+                        current_state = STATE_INIT;
+                        printf("ICE03: SW2 Detected in state SW3_DET\r\n");
+                        ECE353_Events.sw2 = 0; // clear the event flag
+                    } else if (ECE353_Events.sw3){
+                        current_state = STATE_INIT;
+                        printf("ICE03: SW3 Detected in state SW3_DET\r\n");
+                        ECE353_Events.sw3 = 0; // clear the event flag
                     }
                     break;
                 default:
@@ -168,3 +210,4 @@ void app_main(void){
     }
 }
 #endif
+

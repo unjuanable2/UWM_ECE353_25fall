@@ -17,6 +17,7 @@ cy_rslt_t leds_init_gpio(void){
 
     // Initialize LED_BLUE
     rst = cyhal_gpio_init(PIN_LED_BLUE, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+    // Active-low LED, initial value = 0 (ON)
     if (rst != CY_RSLT_SUCCESS)
     {
         printf("Error: cyhal_gpio_init PIN_LED_BLUE failed\r\n");
@@ -44,16 +45,15 @@ cy_rslt_t leds_init_gpio(void){
 
 // Function to set the state of a specific LED
 void leds_set_state(ece353_led_t led, ece353_led_state_t state){
-    switch(led)
-    {
+    switch(led){
         case LED_BLUE:
-            cyhal_gpio_write(PIN_LED_BLUE, (state == ON) ? 0 : 1); // Active-low LED
+            cyhal_gpio_write(PIN_LED_BLUE, (state == ON) ? 1 : 0); // Active-low LED
             break;
         case LED_RED:
-            cyhal_gpio_write(PIN_LED_RED, (state == ON) ? 0 : 1); // Active-low LED
+            cyhal_gpio_write(PIN_LED_RED, (state == ON) ? 1 : 0); // Active-low LED
             break;
         case LED_GREEN:
-            cyhal_gpio_write(PIN_LED_GREEN, (state == ON) ? 0 : 1); // Active-low LED
+            cyhal_gpio_write(PIN_LED_GREEN, (state == ON) ? 1 : 0); // Active-low LED
             break;
         default:
             printf("Error: Invalid LED specified in leds_set_state()\r\n");
