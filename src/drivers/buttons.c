@@ -45,7 +45,8 @@ cy_rslt_t buttons_init_gpio(void)
 
 static cyhal_timer_t button_timer; // Timer object for button debouncing
 static cyhal_timer_cfg_t button_timer_cfg; // Timer configuration for button debouncing
-// Only func in this file can access these two variables
+// static global: Only func in this file can access these two variables
+// not directly read/written both by ISR and main user code. So no need for volatile
 
 // Timer interrupt handler for button debouncing
 // This function can be used to handle timer events if needed
@@ -101,6 +102,12 @@ cy_rslt_t buttons_init_timer(void){
     // 在 中断服务例程/interrupt service routine/ISR 中，ISR 可以通过维护一个计数器来跟踪按钮保持稳定状态的时间:
     // - 如果按钮正在弹跳（逻辑值在1和0之间交替）：计数器将重置为 0
     // - 如果状态连续几次相同（按钮状态保持不变并持续足够数量的样本）：更新全局标志或变量，以指示发生了有效的按钮按下/释放。
+
+    // 如果把两个global variable放在这里:
+    // 函数返回后，button_timer 和 button_timer_cfg 占用的栈内存就被释放。
+    // 但是定时器硬件和 HAL 驱动仍然以为这些数据存在，下次中断还会去用这些“已经没了的内存”。
+    // - 定时器不是“一次性函数调用”，而是 长期后台运行的外设
+    // - HAL 驱动需要在整个生命周期中反复查 button_timer 的控制块（结构体），才能正确地启停、响应中断。
 }
 
 
@@ -115,8 +122,7 @@ ece353_button_state_t buttons_get_state(ece353_button_t button)
     ece353_button_state_t state;
 
     // Read the current state of the specified button
-    switch (button)
-    {
+    switch (button){
         case BUTTON_SW1:
             current_state = cyhal_gpio_read(PIN_BUTTON_SW1);
             break;
@@ -131,20 +137,13 @@ ece353_button_state_t buttons_get_state(ece353_button_t button)
     }
 
     // Determine the button state based on current and previous states
-    if (prev_state[button] && !current_state)
-    {
+    if (prev_state[button] && !current_state){
         state = BUTTON_STATE_FALLING_EDGE; // Button pressed: 1->0, prev = 1, current = 0
-    }
-    else if (!prev_state[button] && current_state)
-    {
+    } else if (!prev_state[button] && current_state){
         state = BUTTON_STATE_RISING_EDGE; // Button released: 0->1, prev = 0, current = 1
-    }
-    else if (!current_state)
-    {
+    } else if (!current_state){
         state = BUTTON_STATE_LOW; // Button is being held down: current = 0 (prev = 0)
-    }
-    else
-    {
+    } else{
         state = BUTTON_STATE_HIGH; // Button is not pressed: current = 1 (prev = 1)
     }
 

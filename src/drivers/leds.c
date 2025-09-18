@@ -16,8 +16,7 @@ cy_rslt_t leds_init_gpio(void){
     cy_rslt_t rst;
 
     // Initialize LED_BLUE
-    rst = cyhal_gpio_init(PIN_LED_BLUE, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
-    // Active-low LED, initial value = 0 (ON)
+    rst = cyhal_gpio_init(PIN_LED_BLUE, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 0);
     if (rst != CY_RSLT_SUCCESS)
     {
         printf("Error: cyhal_gpio_init PIN_LED_BLUE failed\r\n");
@@ -25,7 +24,7 @@ cy_rslt_t leds_init_gpio(void){
     }
 
     // Initialize LED_RED
-    rst = cyhal_gpio_init(PIN_LED_RED, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+    rst = cyhal_gpio_init(PIN_LED_RED, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 0);
     if (rst != CY_RSLT_SUCCESS)
     {
         printf("Error: cyhal_gpio_init PIN_LED_RED failed\r\n");
@@ -33,7 +32,7 @@ cy_rslt_t leds_init_gpio(void){
     }
 
     // Initialize LED_GREEN
-    rst = cyhal_gpio_init(PIN_LED_GREEN, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 1);
+    rst = cyhal_gpio_init(PIN_LED_GREEN, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 0);
     if (rst != CY_RSLT_SUCCESS)
     {
         printf("Error: cyhal_gpio_init PIN_LED_GREEN failed\r\n");
@@ -58,5 +57,31 @@ void leds_set_state(ece353_led_t led, ece353_led_state_t state){
         default:
             printf("Error: Invalid LED specified in leds_set_state()\r\n");
             break;
+    }
+}
+
+// Function that configures the RGB LED pins to be controlled by PWM
+cy_rslt_t leds_init_pwm(cyhal_pwm_t *pwm_obj_red, cyhal_pwm_t *pwm_obj_green, cyhal_pwm_t *pwm_obj_blue){
+    cy_rslt_t rslt;
+
+    // Initialize pin of red LED to be controlled by PWM and assign a new clock
+    rslt = cyhal_pwm_init(pwm_obj_red, PIN_LED_RED, NULL);
+    if (rslt != CY_RSLT_SUCCESS){
+        printf("Failed to configure pin of red LED to be controlled by PWM\n");
+        CY_ASSERT(0);
+    }
+
+    // Initialize pin of green LED to be controlled by PWM and assign a new clock
+    rslt = cyhal_pwm_init(pwm_obj_green, PIN_LED_GREEN, NULL);
+    if (rslt != CY_RSLT_SUCCESS){
+        printf("Failed to pin of green LED to be controlled by PWM\n");
+        CY_ASSERT(0);
+    }
+
+    // Initialize pin of blue LED to be controlled by PWM and assign a new clock
+    rslt = cyhal_pwm_init(pwm_obj_blue, PIN_LED_BLUE, NULL);
+    if (rslt != CY_RSLT_SUCCESS){
+        printf("Failed to pin of blue LED to be controlled by PWM\n");
+        CY_ASSERT(0);
     }
 }
