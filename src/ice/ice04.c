@@ -108,8 +108,8 @@ void app_main(void){
 
             // Stop the PWM output
             rslt = cyhal_pwm_stop(&pwm_obj_red);
-            // Set duty cycle and frequency of 1Hz
-            rslt = cyhal_pwm_set_duty_cycle(&pwm_obj_red, duty_cycle_pwm_red, 1);
+            // Set duty cycle and frequency of 1000Hz
+            rslt = cyhal_pwm_set_duty_cycle(&pwm_obj_red, duty_cycle_pwm_red, 1000);
             // Start the PWM output
             rslt = cyhal_pwm_start(&pwm_obj_red);
         } else if(ECE353_Events.sw2){
@@ -126,8 +126,8 @@ void app_main(void){
 
             // Stop the PWM output
             rslt = cyhal_pwm_stop(&pwm_obj_green);
-            // Set duty cycle and frequency of 1Hz
-            rslt = cyhal_pwm_set_duty_cycle(&pwm_obj_green, duty_cycle_pwm_green, 1);
+            // Set duty cycle and frequency of 1000Hz
+            rslt = cyhal_pwm_set_duty_cycle(&pwm_obj_green, duty_cycle_pwm_green, 1000);
             // Start the PWM output
             rslt = cyhal_pwm_start(&pwm_obj_green);
         } else if(ECE353_Events.sw3){
@@ -144,8 +144,8 @@ void app_main(void){
 
             // Stop the PWM output
             rslt = cyhal_pwm_stop(&pwm_obj_blue);
-            // Set duty cycle and frequency of 1Hz
-            rslt = cyhal_pwm_set_duty_cycle(&pwm_obj_blue, duty_cycle_pwm_blue, 1);
+            // Set duty cycle and frequency of 1000Hz
+            rslt = cyhal_pwm_set_duty_cycle(&pwm_obj_blue, duty_cycle_pwm_blue, 1000);
             // Start the PWM output
             rslt = cyhal_pwm_start(&pwm_obj_blue);
         }
