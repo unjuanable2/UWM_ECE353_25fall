@@ -44,7 +44,7 @@ void handler_alarm_timer(void *arg, cyhal_timer_event_t event){
  */
 void hw01_state_set_time(alarm_clock_info_t *alarm_info, volatile ece353_events_t *events){
     // FSM.ST-002: Display a grey speaker icon.
-    draw_speaker(LCD_COLOR_GREEN); // defined in hw01-images.c
+    draw_speaker(LCD_COLOR_GRAY); // defined in hw01-images.c
 
     // FSM.ST-003: Display the current time with white font.
     lcd_draw_time(alarm_info->time_hours, alarm_info->time_minutes);
