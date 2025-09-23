@@ -51,8 +51,8 @@ cy_rslt_t timer_init(cyhal_timer_t *timer_obj, cyhal_timer_cfg_t *timer_cfg, uin
     }   
     
     // 给定时器分配一个时钟源，并设定它的工作频率 set the timer frequency to 100MHz
-    rslt = cyhal_timer_set_frequency(timer_obj, 100000000);
-    // 定时器每秒钟数 100000000 = 100 MHz, 一个时钟的周期=1/100000000= e-8 s
+    rslt = cyhal_timer_set_frequency(timer_obj, TIMER_FREQUENCY);
+    // timer frequency = 每秒钟数 100000000 = 100 MHz, 一个时钟的周期 = 数1 tick的时间 = 1/100000000 = e-8 s
     // ticks = 计数器需要数多少次
     // timer 一个周期的时间 = ticks / frequency
     if (CY_RSLT_SUCCESS != rslt) {

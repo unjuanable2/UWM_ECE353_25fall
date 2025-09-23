@@ -63,6 +63,7 @@ static void button_timer_handler(void *arg, cyhal_timer_event_t event){
         button_counts[0]++;
 
         if(button_counts[0]==5){ // Debounce threshold
+            // The ISR shall indicate a button press using the custom data type ece353_events_t
             ECE353_Events.sw1 = 1; // Set event flag for SW1 press
         }
     } else { // SW1 not pressed
@@ -94,7 +95,7 @@ static void button_timer_handler(void *arg, cyhal_timer_event_t event){
 cy_rslt_t buttons_init_timer(void){
     // Initialize the timer for button debouncing for a period of 5ms
     int ticks = 500000; // Number of ticks for 100us at 100MHz
-    // set timer period = ticks / frequency = 5e-3 s
+    // timer period = ticks / frequency = 5e-3 s
     // timer frequency = 100MHz = e8 Hz
 
     return timer_init(&button_timer, &button_timer_cfg, ticks, button_timer_handler);

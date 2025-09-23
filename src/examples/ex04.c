@@ -103,14 +103,6 @@ void app_init_hw(void)
     printf("* Name:%s\n\r", NAME);
     printf("**************************************************\n\r");
 
-    /* Configure the gpio pin connected to buzzer as an output pin*/
-    rslt = cyhal_gpio_init(PIN_BUZZER, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 0);
-    if (rslt != CY_RSLT_SUCCESS){
-        printf("Failed to initialize buzzer GPIO\n");
-        for(int i = 0; i < 1000000; i++); // Delay for a while
-        CY_ASSERT(0);
-    }
-
     /* Initialize the buttons */
     rslt = buttons_init_gpio();
     if (rslt != CY_RSLT_SUCCESS){
@@ -126,8 +118,14 @@ void app_init_hw(void)
         CY_ASSERT(0);
     }
 
-    /* Initialize buzzer */
-    cyhal_gpio_init(PIN_BUZZER, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, false);
+    /* Initialize buzzer: Configure the gpio pin connected to buzzer as an output pin*/
+    rslt = cyhal_gpio_init(PIN_BUZZER, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, 0);
+    if (rslt != CY_RSLT_SUCCESS){
+        printf("Failed to initialize buzzer GPIO\n");
+        for(int i = 0; i < 1000000; i++); // Delay for a while
+        CY_ASSERT(0);
+    } 
+    
     /* Initialize the timer for buzzer */
     rslt = timer_init(&buzzer_timer_obj, &buzzer_timer_cfg, Buzzer_Tick_Counts[BUZZER_FREQUENCY_1000KHZ_index], buzzer_handler);
     if (rslt != CY_RSLT_SUCCESS){

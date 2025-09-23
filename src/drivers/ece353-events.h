@@ -15,7 +15,7 @@
  typedef struct ece353_events_t
 {
     unsigned int sw1 : 1;               /* Falling edge of SW1 detected */
-    // 只分配了 1 位来存放布尔状态
+                                        // 只分配了 1 位来存放布尔状态
     unsigned int sw2 : 1;               /* Falling edge of SW2 detected */
     unsigned int sw3 : 1;               /* Falling edge of SW3 detected */
     unsigned int tmr_msec_0100 : 1;     /* Timer 100mS has occurred */

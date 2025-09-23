@@ -17,6 +17,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#define TIMER_FREQUENCY 100000000 // Timer frequency in Hz
+
+
 /**
  * @brief 
  * Configure a timer peripheral to generate interrupts.  This function will configure
