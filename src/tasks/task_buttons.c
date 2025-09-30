@@ -24,22 +24,49 @@
   * @param arg 
   * Unused parameter
   */
- void task_buttons(void *arg)
- {
+void task_buttons(void *arg) {
     (void)arg; // Unused parameter
 
-    while (1)
-    {
+    uint32_t button_count[3] = {0,0,0};
+    while (1){
         // Monitor button SW1
+        if((PORT_BUTTON_SW1->IN & MASK_BUTTON_PIN_SW1) == 0){
+            button_count[0]++;
+
+            if(button_count[0] == 2){
+                printf("Button SW1 Pressed ...\n\r");
+                xEventGroupSetBits(ECE353_RTOS_Events, EVENT_BUTTON_SW1_PRESSED);
+            }
+        } else {
+            button_count[0] = 0;
+        }
         
-
         // Monitor button SW2
+        if((PORT_BUTTON_SW2->IN & MASK_BUTTON_PIN_SW2) == 0){
+            button_count[1]++;
 
+            if(button_count[1] == 2){
+                printf("Button SW2 Pressed ...\n\r");
+                xEventGroupSetBits(ECE353_RTOS_Events, EVENT_BUTTON_SW2_PRESSED);
+            }
+        } else {
+            button_count[1] = 0;
+        }
 
         // Monitor button SW3
-  
+        if((PORT_BUTTON_SW3->IN & MASK_BUTTON_PIN_SW3) == 0){
+            button_count[2]++;
 
-        // Debounce delay
+            if(button_count[2] == 2){
+                printf("Button SW3 Pressed ...\n\r");
+                xEventGroupSetBits(ECE353_RTOS_Events, EVENT_BUTTON_SW3_PRESSED);
+            }
+        } else {
+            button_count[2] = 0;
+        }
+
+        // Debounce delay 15ms
+        vTaskDelay(pdMS_TO_TICKS(15));
     }
  }
 

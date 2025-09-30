@@ -12,58 +12,31 @@
 
 #if defined(ICE05)
 #include "drivers.h"
+#include "rtos_events.h"
+#include "task_buttons.h"
+#include "task_buzzer.h"
 
 char APP_DESCRIPTION[] = "ECE353: ICE 05 - FreeRTOS Event Groups";
 
 /*****************************************************************************/
 /* Macros                                                                    */
 /*****************************************************************************/
-// ADD CODE for Event Group Bit Definitions
 
 /*****************************************************************************/
 /* Global Variables                                                          */
 /*****************************************************************************/
 // ADD CODE for Event Group Handle
+EventGroupHandle_t ECE353_RTOS_Events;
 
 /*****************************************************************************/
 /* Function Declarations                                                     */
 /*****************************************************************************/
-void task_button_sw1(void *arg);
-void task_button_sw2(void *arg);
-void task_buzzer(void *arg);
+
 
 /*****************************************************************************/
 /* Function Definitions                                                      */
 /*****************************************************************************/
-void task_button_sw1(void *arg)
-{
-    (void)arg; // Unused parameter
 
-    while (1)
-    {
-        // ADD CODE to detect button SW1 presses
-    }
-}
-
-void task_button_sw2(void *arg)
-{
-    (void)arg; // Unused parameter
-
-    while (1)
-    {
-        // ADD CODE to detect button SW2 presses
-    }
-}
-
-void task_buzzer(void *arg)
-{
-    (void)arg; // Unused parameter
-    
-    while (1)
-    {
-        // ADD CODE to handle buzzer events
-    }
-}
 
 /**
  * @brief
@@ -83,8 +56,10 @@ void app_init_hw(void)
     printf("**************************************************\n\r");
 
     /* ADD CODE Initialize the buttons */
+    buttons_init_gpio();
 
     /* ADD CODE Initialize the buzzer */
+    buzzer_init(50,2000);
 }
 
 /*****************************************************************************/
@@ -97,10 +72,18 @@ void app_init_hw(void)
 void app_main(void)
 {
     /* ADD CODE Create the event group */
+    ECE353_RTOS_Events = xEventGroupCreate();
+    if(ECE353_RTOS_Events == NULL){
+        printf("Failed to create event group\n\r");
+        while(1);
+    }
 
     /* ADD CODE Register the tasks with FreeRTOS*/
-    
+    task_button_init();
+    task_buzzer_init();
+
     /* ADD CODE Start the scheduler*/
+    vTaskStartScheduler();
 
     /* Will never reach this loop once the scheduler starts */
     while (1)

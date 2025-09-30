@@ -23,6 +23,9 @@ extern EventGroupHandle_t ECE353_RTOS_Events;
 /*******************************************************************************
 * Macros used to define the system events
 ******************************************************************************/
+#define EVENT_BUTTON_SW1_PRESSED (1<<0)
+#define EVENT_BUTTON_SW2_PRESSED (1<<1)
+#define EVENT_BUTTON_SW3_PRESSED (1<<2)
 
 #endif // ECE353_FREERTOS
 
