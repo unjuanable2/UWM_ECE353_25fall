@@ -43,6 +43,20 @@ const char *Joystick_Pos_Strings[] = {
 /*****************************************************************************/
 /* Function Definitions                                                      */
 /*****************************************************************************/
+void task_print_directions(void *arg){
+    (void)arg; // Unused parameter
+
+    joystick_position_t received_position;
+
+    while(1){
+        // Wait indefinitely for a new joystick position to be added to the queue
+        if(xQueueReceive(Queue_Joystick, &received_position, portMAX_DELAY) == pdTRUE){
+            // Print the received joystick position
+            printf("Joystick Position Changed: %s\n\r", Joystick_Pos_Strings[received_position]);
+        }
+    }
+  
+}
 
 /**
  * @brief
@@ -61,10 +75,12 @@ void app_init_hw(void)
     printf("* Name:%s\n\r", NAME);
     printf("**************************************************\n\r");
 
-}
-
-void task_print_directions(void *arg)
-{
+    /* Initialize Joystick */
+    rslt = joystick_init();
+    if (rslt != CY_RSLT_SUCCESS){
+        printf("Joystick initialization failed!\n\r");
+        return;
+    }
 
 }
 
@@ -75,11 +91,16 @@ void task_print_directions(void *arg)
  * @brief
  * This function implements the behavioral requirements for the ICE
  */
-void app_main(void)
-{
-    /* Initialize joystick resources */
-    
+void app_main(void){
     /* Register the tasks with FreeRTOS*/
+    task_joystick_init();
+    xTaskCreate(task_print_directions, 
+        "Task: Print directions of Joystick", 
+        5*configMINIMAL_STACK_SIZE, 
+        NULL, 
+        tskIDLE_PRIORITY + 1, 
+        NULL
+    ); 
 
     /* Start the scheduler*/
     vTaskStartScheduler();

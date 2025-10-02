@@ -49,6 +49,7 @@ void app_init_hw(void)
     printf("* Name:%s\n\r", NAME);
     printf("**************************************************\n\r");
 
+    /* Initialize Joystick */
     rslt = joystick_init();
     if (rslt != CY_RSLT_SUCCESS)
     {
