@@ -60,7 +60,6 @@ void task_joystick(void *arg){
         // detect the direction the joystick is currently in.
         joystick_position_t curr_position = joystick_get_pos();
         // printf("Joystick Position: %s\r\n", joystick_pos_names[curr_position]);
-
         // If the current position is not equal to the previous position, 
         if(curr_position != prev_position){
             // add the new position to the joystick queue.
@@ -77,6 +76,11 @@ void task_joystick(void *arg){
 bool task_joystick_init(void){
     /* Create the Queue used to send Joystick Positions*/
     Queue_Joystick = xQueueCreate(1, sizeof(joystick_position_t));
+    if(Queue_Joystick == NULL){
+        printf("Failed to create Queue_Joystick\r\n");
+        cyhal_system_delay_ms(1000);
+        return false;
+    }
 
     /* Create the joystick task/ Register task_joystick() with FreeRTOS */
     xTaskCreate(task_joystick, 
