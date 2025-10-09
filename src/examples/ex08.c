@@ -26,6 +26,7 @@ char APP_DESCRIPTION[] = "ECE353: Example 08 - FreeRTOS LCD Gatekeeper";
 /*****************************************************************************/
 /* Global Variables                                                          */
 /*****************************************************************************/
+EventGroupHandle_t ECE353_RTOS_Events;
 
 /*****************************************************************************/
 /* Function Declarations                                                     */
@@ -34,8 +35,7 @@ char APP_DESCRIPTION[] = "ECE353: Example 08 - FreeRTOS LCD Gatekeeper";
 /*****************************************************************************/
 /* Function Definitions                                                      */
 /*****************************************************************************/
-void task_system_control(void *pvParameters)
-{
+void task_system_control(void *pvParameters){
     (void)pvParameters; // Unused parameter
 
     int8_t row = 0;
@@ -46,18 +46,48 @@ void task_system_control(void *pvParameters)
     lcd_msg_t lcd_msg;
     
     // Clear the screen
+    lcd_msg.command = LCD_CMD_CLEAR_SCREEN;
 
     // Request 20 bytes to store a string
-
+    lcd_msg.payload.console.message = pvPortMalloc(20*sizeof(char));
+    if(lcd_msg.payload.console.message == NULL){
+        printf("Failed to allocate memory for LCD message\n");
+        CY_ASSERT(0);
+    }
     // Print the number of button presses to the LCD
+    lcd_msg.command = LCD_CONSOLE_DRAW_MESSAGE;
+    lcd_msg.payload.console.x_offset = 160;
+    sprintf(lcd_msg.payload.console.message, "SW1: %d", button_presses);
+    lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
 
-    while(1)
-    {
+    while(1){
         // Wait for SW1 events
+        events = xEventGroupWaitBits(
+            ECE353_RTOS_Events, 
+            EVENT_BUTTON_SW1_PRESSED, // Wait for SW1 press event
+            pdTRUE,  // Clear bits on exit
+            pdFALSE, // Wait for any bit
+            portMAX_DELAY);
         
         // Update the button press count
-    
-        // Print the number of button presses to the LCD
+        if((events & EVENT_BUTTON_SW1_PRESSED) != 0){
+            button_presses++;
+            printf("SW1 Pressed: %d\n", button_presses);
+            
+            // Request 20 bytes to store a string
+            lcd_msg.payload.console.message = pvPortMalloc(20*sizeof(char));
+            if(lcd_msg.payload.console.message == NULL){
+                printf("Failed to allocate memory for LCD message\n");
+                CY_ASSERT(0);
+            }
+            // Print the number of button presses to the LCD
+            lcd_msg.command = LCD_CONSOLE_DRAW_MESSAGE;
+            lcd_msg.payload.console.x_offset = 160;
+            sprintf(lcd_msg.payload.console.message, "SW1: %d", button_presses);
+            lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+            xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+        }
     }
 }
 
@@ -79,16 +109,14 @@ void app_init_hw(void)
     printf("**************************************************\n\r");
 
     rslt = buttons_init_gpio();
-    if (rslt != CY_RSLT_SUCCESS)
-    {
+    if (rslt != CY_RSLT_SUCCESS){
         printf("Buttons initialization failed!\n\r");
         for(int i = 0; i < 100000; i++) {}
         CY_ASSERT(0);
     }
 
     rslt = lcd_initialize();
-    if (rslt != CY_RSLT_SUCCESS)
-    {
+    if (rslt != CY_RSLT_SUCCESS){
         printf("LCD initialization failed!\n\r");
         for(int i = 0; i < 100000; i++) {}
         CY_ASSERT(0);

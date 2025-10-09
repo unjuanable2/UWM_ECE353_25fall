@@ -37,7 +37,9 @@ typedef enum {
 typedef struct{
     uint8_t row;            // Row (0-9)
     uint8_t col;            // Column (0-9)
-    // ADD other fields as needed
+    uint8_t player_id;     // Player ID 
+    uint8_t ship_size;     // Size of the ship
+    uint8_t ship_orientation; // 0 = horizontal, 1 = vertical
 } battleship_payload_t;
 
 bool battleship_draw_game_board(uint8_t player_id);

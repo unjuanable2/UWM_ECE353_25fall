@@ -12,21 +12,47 @@
  #include "task_lcd.h"
 
 #ifdef ECE353_FREERTOS  
+
 /* FreeRTOS Queue for LCD messages */
 QueueHandle_t xQueue_LCD;
 
-/* LCD Task */
+/**
+ * @brief Gatekeeper task for the LCD.  
+ * This task receives messages from other tasks. Each message contains a command.
+ * This task is the only task that is allowed to directly access the LCD hardware
+ * , and execute functions in lcd_console.c according to the received command.
+ *
+ * @param pvParameters
+ */
 void task_lcd(void *pvParameters)
 {
     (void)pvParameters; // Unused parameter
 
-
-    while(1)
-    {
+    lcd_msg_t lcd_msg;
+    while(1){
+        xQueueReceive(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+        
+        switch(lcd_msg.command){
+            case LCD_CMD_CLEAR_SCREEN:{
+                lcd_clear_screen(LCD_COLOR_BLACK);
+                break;
+            }
+            case LCD_CONSOLE_DRAW_MESSAGE:{
+                if(!lcd_console_draw_string(&lcd_msg.payload.console, 1)){
+                    printf("Failed to draw console message: %s\n", lcd_msg.payload.console.message);
+                }
+                break;
+            }
+            default: {
+                break;
+            }
+        }
     }
 }
 
-/* LCD Task Initialization */
+/* 
+LCD Task Initialization 
+*/
 bool task_lcd_init(void){
 
     BaseType_t result;
@@ -44,9 +70,7 @@ bool task_lcd_init(void){
         tskIDLE_PRIORITY+1,              // Task priority
         NULL                            // Task handle
     );
-
-    if(result != pdPASS)
-    {
+    if(result != pdPASS){
         return false;
     }   
 

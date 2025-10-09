@@ -19,7 +19,14 @@
   */
  static void lcd_console_erase_line(uint8_t x_offset, uint8_t line)
 {
-
+    uint16_t y_offset = line*LCD_CONSOLE_LINE_HEIGHT;
+    lcd_draw_rectangle(
+        x_offset, // x_start
+        y_offset, // y_start
+        320 - x_offset, // width
+        LCD_CONSOLE_LINE_HEIGHT, // height
+        LCD_COLOR_BLACK, 
+        false);
 }
 
 /**
@@ -43,12 +50,13 @@
     }
 
     uint16_t char_index = c - Consolas_20ptFontInfo.start_char; // Calculate the index of the character in the font
-    uint16_t bitmap_height_ = Consolas_20ptFontInfo.height;  // Get the bitmap height
+    uint16_t bitmap_height = Consolas_20ptFontInfo.height;  // Get the bitmap height
     uint16_t bitmap_offset = Consolas_20ptDescriptors[char_index].offset; // Get the bitmap offset
     uint16_t bitmap_width = Consolas_20ptDescriptors[char_index].width; // Get the bitmap width
     uint8_t *bitmap = (uint8_t *)&Consolas_20ptBitmaps[bitmap_offset]; // Get the bitmap pointer
 
     // Check to see if the width of the charater bitmap plus the offset is greater than 320
+    // 如果当前 x 坐标加上字符宽度超过屏幕边界，就直接返回 false
     if(*x + bitmap_width > 320)
     {
         return false; // Character does not fit on the screen
@@ -59,7 +67,7 @@
         *x, 
         y, 
         bitmap_width, 
-        bitmap_height_, 
+        bitmap_height, 
         bitmap, 
         color_fg, 
         color_bg, 
@@ -70,13 +78,23 @@
     return true;
 }
 
-bool lcd_console_draw_string(lcd_console_payload_t *payload, uint8_t line)
-{
-    if (payload == NULL || payload->message == NULL || payload->length == 0)
-    {
+bool lcd_console_draw_string(lcd_console_payload_t *payload, uint8_t line){
+    if (payload == NULL || payload->message == NULL || payload->length == 0){
         return false; // Invalid payload
     }
 
+    uint16_t x_offset = payload->x_offset;
+    // Erase the line before drawing the new message
+    lcd_console_erase_line(x_offset, line);
+    // Draw each character in the string
+    for(uint8_t i = 0; i < payload->length; i++){
+        if(!lcd_console_draw_char(&x_offset, line*LCD_CONSOLE_LINE_HEIGHT, payload->message[i], LCD_COLOR_WHITE, LCD_COLOR_BLACK)){
+            vPortFree(payload->message); // Free the message memory
+            return false; // Failed to draw character
+        }
+    }
+    vPortFree(payload->message); // Free the message memory
     return true;
 }
+
 #endif // ECE353_FREERTOS
