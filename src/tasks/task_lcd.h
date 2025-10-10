@@ -21,13 +21,9 @@
 
 typedef enum {
     LCD_CMD_CLEAR_SCREEN,
+    LCD_CMD_DRAW_BOARD,
+    LCD_CMD_DRAW_CURSOR,
     LCD_CONSOLE_DRAW_MESSAGE,
-    LCD_CMD_DRAW_GRID,
-    LCD_CONSOLE_DRAW_SHIP,
-    LCD_CONSOLE_DRAW_HIT,
-    LCD_CONSOLE_DRAW_MISS,
-    LCD_CMD_HIGHLIGHT_CURSOR,
-    LCD_CMD_ERASE_CURSOR,
 } lcd_command_t;
 
 typedef enum {
@@ -37,10 +33,14 @@ typedef enum {
 
 typedef struct {
     lcd_command_t command;  // Command to execute
+    // defined in task_lcd.h
     QueueHandle_t response_queue; // Queue for sending responses
+    // defined in FreeRTOS/Source/include/queue.h
     union {
         lcd_console_payload_t console; // Console payload
+        // defined in lcd_console.h
         battleship_payload_t battleship; // Battleship game payload
+        // defined in battleship.h
     } payload; // Payload for the command
 } lcd_msg_t;
 

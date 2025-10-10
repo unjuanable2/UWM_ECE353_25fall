@@ -35,15 +35,17 @@ typedef enum {
 } battleship_box_status_t;
 
 typedef struct{
-    uint8_t row;            // Row (0-9)
-    uint8_t col;            // Column (0-9)
-    uint8_t player_id;     // Player ID 
-    uint8_t ship_size;     // Size of the ship
-    uint8_t ship_orientation; // 0 = horizontal, 1 = vertical
+    uint8_t row; // Row (0-9)
+    uint8_t col; // Column (0-9)
+    uint16_t border_color;
+    uint16_t fill_color
+    // uint8_t player_id; // Player ID 
+    // uint8_t ship_size;     // Size of the ship
+    // uint8_t ship_orientation; // 0 = horizontal, 1 = vertical
 } battleship_payload_t;
 
 bool battleship_draw_game_board(uint8_t player_id);
-bool battleship_draw_cursor(uint8_t col, uint8_t row);
+bool battleship_draw_cursor(uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color);
 bool battleship_clear_cursor(uint8_t col, uint8_t row, uint8_t player_id);
 
 #endif // ECE353_FREERTOS

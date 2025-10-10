@@ -33,7 +33,6 @@
 #define LCD_COLOR_GRAY			0x7BEF
 #define LCD_COLOR_BROWN			0xBBCA
 
-
 #define LCD_CMD_NOOP                            0x00
 #define LCD_CMD_SOFTWARE_RESET                  0x01
 #define LCD_CMD_READ_DISPLAY_INFO               0x04
