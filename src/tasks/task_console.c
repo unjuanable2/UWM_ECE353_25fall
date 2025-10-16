@@ -79,6 +79,8 @@ void console_event_handler(void *handler_arg, cyhal_uart_event_t event){
     }
 
     if ((event & CYHAL_UART_IRQ_TX_EMPTY) == CYHAL_UART_IRQ_TX_EMPTY) {
+        // If the circular buffer is empty, disable the UART Tx interrupt
+        // If the circular buffer is not empty, transmit: send the next char/byte from the circular buffer to the UART
         
     } else {
     }

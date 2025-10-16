@@ -11,14 +11,14 @@
 #include "circular_buffer.h"
 
 #ifdef ECE353_FREERTOS
+
 //*****************************************************************************
 // Initializes a circular buffer.
 //
 // Parameters
 //    max_size:   Number of entries in the circular buffer.
 //*****************************************************************************
-circular_buffer_t *circular_buffer_init(uint16_t max_size)
-{
+circular_buffer_t *circular_buffer_init(uint16_t max_size){
   /* Allocate memory from the heap fro the circular buffer struct */
   circular_buffer_t *buffer = pvPortMalloc(sizeof(circular_buffer_t));
 
@@ -176,4 +176,5 @@ bool circular_buffer_remove(circular_buffer_t *buffer, char *c)
   *c = return_char;
   return true;
 }
+
 #endif  // ECE353_FREERTOS

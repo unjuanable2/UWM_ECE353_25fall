@@ -32,6 +32,7 @@ typedef struct {
 } console_buffer_t;
 
 // Global variables used for receiving data
+// defined in task_console_rx.c
 extern console_buffer_t console_buffer1;
 extern console_buffer_t console_buffer2;
 extern console_buffer_t *produce_console_buffer; 
@@ -39,17 +40,18 @@ extern console_buffer_t *consume_console_buffer;
 extern TaskHandle_t TaskHandle_Console_Rx; // allocate a task handle
 
 // Global variable for transmitting data
-extern circular_buffer_t *circular_buffer_tx;
-extern QueueHandle_t xQueue_Console_Tx;
+// defined in task_console_tx.c
+extern circular_buffer_t *circular_buffer_tx; 
+extern QueueHandle_t xQueue_Console_Tx; 
 extern TaskHandle_t TaskHandle_Console_Tx;
 
 // Handle for the Console UART
 extern cyhal_uart_t cy_retarget_io_uart_obj;
 
-bool task_console_resources_init_rx(void);
-bool task_console_resources_init_tx(void);
-bool task_console_init(void);
-void task_console_printf(char *str_ptr, ...);
+bool task_console_init(void); // defined in task_console.c
+bool task_console_resources_init_rx(void); // defined in task_console_rx.c
+bool task_console_resources_init_tx(void); // defined in task_console_tx.c
+void task_console_printf(char *str_ptr, ...); // defined in task_console_tx.c
 
 
 #endif

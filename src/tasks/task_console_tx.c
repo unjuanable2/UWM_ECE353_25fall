@@ -14,6 +14,7 @@
 #include "drivers.h"
 #include "task_console.h"
 #include "cyhal_uart.h"
+
 /**
  * @brief
  * This file contains the implementation of the console transmit (Tx) task.
@@ -24,28 +25,14 @@
  *
  * task_console_tx() will add the characters to a circular buffer that is
  * accessed by the UART interrupt service routine (ISR).
- *
  */
 
 /* ADD CODE*/
+
 /* Global Variables */
-
-
-/**
- * @brief 
- * This task is used to transmit characters to the UART
- * @param param 
- */
-void task_console_tx(void *param)
-{
-    (void)param; // Unused parameter
-    console_buffer_t tx_msg;
-
-    while (1)
-    {
-        /* ADD CODE */
-    }
-}
+QueueHandle_t xQueue_Console_Tx; // allocate space for the transmit queue
+console_buffer_t *tx_circular_buffer; // allocate space for the circular buffer
+TaskHandle_t TaskHandle_Console_Tx;
 
 /**
  * @brief 
@@ -58,15 +45,66 @@ bool task_console_resources_init_tx(void)
 {
     BaseType_t rslt;
 
-    /* ADD CODE */
-
-    if (rslt != pdPASS)
-    {
-        return false; // Initialization failed
+    // Init the circular buffer
+    tx_circular_buffer = circular_buffer_init(CONSOLE_MAX_MESSAGE_LENGTH);
+    if (tx_circular_buffer == NULL){
+        return false;
     }
+
+    // Init the queue
+    xQueue_Console_Tx = xQueueCreate(CONSOLE_QUEUE_LENGTH, sizeof(console_buffer_t));
+    if (xQueue_Console_Tx == NULL){
+        return false;
+    }
+
+    // Create the task
+    rslt = xTaskCreate(
+        task_console_tx, // Task function
+        "Console_Tx", // Name of the task (for debugging)
+        configMINIMAL_STACK_SIZE, // Stack depth in words
+        NULL, // No parameters
+        tskIDLE_PRIORITY + 1, // Priority (数字越小优先级越高)
+        &TaskHandle_Console_Tx // Task handle
+    );
 
     return true; // Resources initialized successfully
 }
+
+/**
+ * @brief 
+ * This task is used to transmit characters to the UART
+ * @param param 
+ */
+void task_console_tx(void *param)
+{
+    (void)param; // Unused parameter
+    console_buffer_t tx_msg;
+
+    while (1){
+        // Wait for console_buffer_t message from the queue
+        if (xQueueReceive(xQueue_Console_Tx, &tx_msg, portMAX_DELAY) == pdTRUE){
+            // Successfully received a message from the queue
+
+            /* ADD CODE */
+            /* Send the message to the circular buffer */
+
+            // Free the data that was sent from console_buffer_t
+            vPortFree(tx_msg.data);
+        }
+
+        // (A for loop) examine each character in the string
+
+            // If the circular buffer is full, wait until there is space: vTaskDelay(5);
+        
+            // Add each byte into the circular buffer
+
+            // Enable the UART Tx interrupt
+
+        // Free the data that was sent from console_buffer_t
+    }
+}
+
+
 
 /**
  * @brief
