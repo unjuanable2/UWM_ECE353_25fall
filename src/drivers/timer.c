@@ -69,7 +69,7 @@ cy_rslt_t timer_init(cyhal_timer_t *timer_obj, cyhal_timer_cfg_t *timer_cfg, uin
 
     // Enable the timer interrupt“打开中断开关，并设定触发条件”：指定什么时候触发中断，以及设置优先级
     cyhal_timer_enable_event(timer_obj, CYHAL_TIMER_IRQ_TERMINAL_COUNT, 3, true);
-    // - CYHAL_TIMER_IRQ_TERMINAL_COUNT 表示 计数到达终点（period） 时触发中断。
+    // - CYHAL_TIMER_IRQ_TERMINAL_COUNT 表示 计数到达终点（period）时触发中断。
     // - 3 是优先级（数值越小优先级越高）(0~7)。
     // - true 表示启用该事件。
 

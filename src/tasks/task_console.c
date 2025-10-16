@@ -24,22 +24,63 @@
  * @param handler_arg 
  * @param event 
  */
-void console_event_handler(void *handler_arg, cyhal_uart_event_t event)
-{
+void console_event_handler(void *handler_arg, cyhal_uart_event_t event){
     (void)handler_arg;
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
     uint8_t c;
 
-    if ((event & CYHAL_UART_IRQ_RX_NOT_EMPTY) == CYHAL_UART_IRQ_RX_NOT_EMPTY)
-    {
-        // ADD CODE 
+    if ((event & CYHAL_UART_IRQ_RX_NOT_EMPTY) == CYHAL_UART_IRQ_RX_NOT_EMPTY){
+        // Read in the character
+        cyhal_uart_getc(&cy_retarget_io_uart_obj, &c, 1);
+        // &cy_retarget_io_uart_obj: Pointer to the UART object
+        // &c：Pointer to a variable where the received character will be stored
+        // 1：Timeout in milliseconds to wait for a character to be received。 
+            // 如果在 1 ms 内没有收到字符，这个函数会返回超时（不会卡死在那等）
+
+        // Echo the character to hardware FIFO：把刚刚接收到的字符 c 再原样通过 UART 发出去
+        cyhal_uart_putc(&cy_retarget_io_uart_obj, c);
+
+        // If the current character is equal to backspace or delete, remove the last character from the array
+        if ( c== '\b' || c == 0x7F ) {
+            if (produce_console_buffer->index > 0) {
+                produce_console_buffer->index--;
+            } // else do nothing if index is already at 0
+        } 
+        // If the current character is equal to carriage return '\n' or '\r', then we are done receiving the string
+        else if ( c == '\n' || c == '\r' ) {
+            // Null terminate the string
+            produce_console_buffer->data[produce_console_buffer->index] = '\0';
+
+            // Reset the index for the next time
+            produce_console_buffer->index = 0;
+
+            // Switch the produced and consume buffers
+            console_buffer_t *temp = produce_console_buffer;
+            produce_console_buffer = consume_console_buffer;
+            consume_console_buffer = temp;
+
+            // Send a task notification to the console task, move TaskHandle_Console_Rx from Blocked state to Ready state
+            vTaskNotifyGiveFromISR(TaskHandle_Console_Rx, &xHigherPriorityTaskWoken);
+            // TaskHandle_Console_Rx：想要唤醒的任务的句柄，在任务创建时用 xTaskCreate() 返回的
+            // 如果被唤醒的任务（TaskHandle_Console_Rx 任务）优先级比当前正在运行的任务高，FreeRTOS 会把 xHigherPriorityTaskWoken 设为 pdTRUE
+            portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+            // 如果 xHigherPriorityTaskWoken == pdTRUE，说明 ISR 里唤醒了一个比当前任务更高优先级的任务，
+            // 会触发一次 上下文切换，在 ISR 退出时直接切换到那个高优先级任务。
+            // 如果是 pdFALSE，就什么也不做，继续原任务
+        }
+        // Otherwise, add the character to the buffer and increment the index
+        else {
+            // Only add the character if there is space in the buffer
+            if (produce_console_buffer->index < (CONSOLE_MAX_MESSAGE_LENGTH - 1)) {
+                produce_console_buffer->data[produce_console_buffer->index] = c;
+                produce_console_buffer->index++;
+            } // else do nothing if the buffer is full
+        }
     }
-    if ((event & CYHAL_UART_IRQ_TX_EMPTY) == CYHAL_UART_IRQ_TX_EMPTY)
-    {
-        /* ADD CODE */
-    }
-    else
-    {
+
+    if ((event & CYHAL_UART_IRQ_TX_EMPTY) == CYHAL_UART_IRQ_TX_EMPTY) {
+        
+    } else {
     }
 }
 
@@ -49,35 +90,33 @@ void console_event_handler(void *handler_arg, cyhal_uart_event_t event)
  * @return true
  * @return false
  */
-bool task_console_init(void)
-{
+bool task_console_init(void){
     /* Register a function for the UART ISR*/
     cyhal_uart_register_callback(
-        &cy_retarget_io_uart_obj,           // UART object
-        console_event_handler,         // Event handler
-        NULL                       // Handler argument
+        &cy_retarget_io_uart_obj, // UART object
+        console_event_handler, // Event handler: the function to call when an interrupt occurs
+        NULL // Handler argument
     );
 
     /* Initialize UART Rx Resources */
-    if (!task_console_resources_init_rx())
-    {
+    if (!task_console_resources_init_rx()){
         return false; // Initialization failed
-    }
-
-    /* Initialize UART Tx Resources */
-    if (!task_console_resources_init_tx())
-    {
-        return false; // Initialization failed
-    }
-    else
-    {
+    } else {
         // Enable UART Rx Interrupts
         cyhal_uart_enable_event(
-            &cy_retarget_io_uart_obj, 
-            CYHAL_UART_IRQ_RX_NOT_EMPTY, 
-            7, 
-            true);
+            &cy_retarget_io_uart_obj, // UART object
+            CYHAL_UART_IRQ_RX_NOT_EMPTY, // Event
+            7, // Interrupt priority, 数值越小优先级越高
+            true // Enable
+        );
     }
+
+    /* Initialize UART Tx Resources 
+    if (!task_console_resources_init_tx()){
+        return false; // Initialization failed
+    } else {
+        
+    }*/
     
     return true; // Initialization successful
 }

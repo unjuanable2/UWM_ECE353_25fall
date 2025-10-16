@@ -34,7 +34,7 @@ typedef enum {
 typedef struct {
     lcd_command_t command;  // Command to execute
     // defined in task_lcd.h
-    QueueHandle_t response_queue; // Queue for sending responses
+    QueueHandle_t response_queue; // Queue for receiving messages from LCD gatekeeper task
     // defined in FreeRTOS/Source/include/queue.h
     union {
         lcd_console_payload_t console; // Console payload
@@ -42,10 +42,12 @@ typedef struct {
         battleship_payload_t battleship; // Battleship game payload
         // defined in battleship.h
     } payload; // Payload for the command
-} lcd_msg_t;
+} lcd_msg_t; // This structure is then sent to the gatekeeper task via a queue. 
 
 
-/* FreeRTOS Queue for LCD messages */
+/**
+ * @brief FreeRTOS Queue for sending messages to LCD gatekeeper task
+ */
 extern QueueHandle_t xQueue_LCD;
 
 /* LCD Task */

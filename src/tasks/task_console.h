@@ -25,19 +25,18 @@
 #define CONSOLE_MAX_MESSAGE_LENGTH 64 
 #define CONSOLE_QUEUE_LENGTH 10
 
-// Data structure to hold console message data when using 
-// FreeRTOS and double buffering
+// Data structure to hold console message data when using FreeRTOS and double buffering
 typedef struct {
     char *data; // Buffer to hold the input string
-    uint8_t index;    // Current index in the buffer
+    uint8_t index; // Current index in the buffer
 } console_buffer_t;
 
 // Global variables used for receiving data
 extern console_buffer_t console_buffer1;
 extern console_buffer_t console_buffer2;
-extern console_buffer_t *produce_console_buffer;
+extern console_buffer_t *produce_console_buffer; 
 extern console_buffer_t *consume_console_buffer;
-extern TaskHandle_t TaskHandle_Console_Rx;
+extern TaskHandle_t TaskHandle_Console_Rx; // allocate a task handle
 
 // Global variable for transmitting data
 extern circular_buffer_t *circular_buffer_tx;

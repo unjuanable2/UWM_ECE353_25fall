@@ -13,7 +13,9 @@
 
 #ifdef ECE353_FREERTOS  
 
-/* FreeRTOS Queue for LCD messages */
+/**
+ * @brief FreeRTOS Queue for sending messages to LCD gatekeeper task
+ */
 QueueHandle_t xQueue_LCD;
 
 /**
@@ -73,8 +75,8 @@ void task_lcd(void *pvParameters)
 LCD Task Initialization 
 */
 bool task_lcd_init(void){
-
     BaseType_t result;
+    
     xQueue_LCD = xQueueCreate(10, sizeof(lcd_msg_t));
     if(xQueue_LCD == NULL)
     {
