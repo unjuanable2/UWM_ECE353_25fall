@@ -22,7 +22,7 @@ QueueHandle_t xQueue_LCD;
  * @brief Gatekeeper task for the LCD.  
  * This task receives messages from other tasks. Each message contains a command.
  * This task is the only task that is allowed to directly access the LCD hardware
- * , and execute functions in lcd_console.c/lcd-io.c/lcd-fonts.c according to the received command.
+ * , and execute functions in lcd_console.c/lcd-io.c/lcd-fonts.c/battleship.c according to the received command.
  *
  * @param pvParameters
  */
@@ -30,41 +30,82 @@ void task_lcd(void *pvParameters)
 {
     (void)pvParameters; // Unused parameter
 
-    lcd_msg_t lcd_msg; // lcd_msg_t is defined in task_lcd.h
+    lcd_msg_t lcd_msg; 
+    // lcd_msg_t is defined in task_lcd.h
+    lcd_cmd_status_t cmd_status; 
+    // lcd_cmd_status_t is defined in task_lcd.h
+
     while(1){
-        xQueueReceive(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+        if(xQueueReceive(xQueue_LCD, &lcd_msg, portMAX_DELAY) != pdTRUE){
+            printf("Failed to receive message from LCD queue\n");
+            cmd_status = LCD_CMD_STATUS_ERROR;
+            // return a status response via the sender's response queue
+            xQueueSend(lcd_msg.response_queue, &cmd_status, portMAX_DELAY);
+            continue; // Go back to the beginning of the while loop
+        }
         
         switch(lcd_msg.command){
             case LCD_CMD_CLEAR_SCREEN:{
                 lcd_clear_screen(LCD_COLOR_BLACK); // Make the entire screen black
                 // defined in lcd-io.c
-                break;
-            }
-            case LCD_CONSOLE_DRAW_MESSAGE:{
-                if(!lcd_console_draw_string(&lcd_msg.payload.console, 1)){ 
-                    // defined in lcd_console.c
-                    printf("Failed to draw console message: %s\n", lcd_msg.payload.console.message);
-                }
+                cmd_status = LCD_CMD_STATUS_SUCCESS;
+                // return a status response via the sender's response queue
+                xQueueSend(lcd_msg.response_queue, &cmd_status, portMAX_DELAY);
                 break;
             }
             case LCD_CMD_DRAW_BOARD:{ // Draw a 10x10 grid of blue Battleship rectangles.
                                       // Each rectangle is 20 pixels by 20 pixels.
                 if(!battleship_draw_game_board(0)){ 
                     // defined in battleship.c
-                    printf("Failed to draw battleship game board\n");
+                    cmd_status = LCD_CMD_STATUS_ERROR;
+                } else {
+                    cmd_status = LCD_CMD_STATUS_SUCCESS;
                 }
+                // return a status response via the sender's response queue
+                xQueueSend(lcd_msg.response_queue, &cmd_status, portMAX_DELAY);
                 break;
             }
-            case LCD_CMD_DRAW_CURSOR:{ // Draw the Battleship rectangle identified in the message
-                if(!battleship_draw_cursor(lcd_msg.payload.battleship.col, lcd_msg.payload.battleship.row,
+            case LCD_CMD_DRAW_TILE:{ // Draw the Battleship tile identified in the message
+                if(!battleship_draw_cursor(lcd_msg.payload.battleship.col, 
+                    lcd_msg.payload.battleship.row,
                     lcd_msg.payload.battleship.border_color,
                     lcd_msg.payload.battleship.fill_color)){
                     // defined in battleship.c
-                    printf("Failed to draw battleship cursor\n");
+                    cmd_status = LCD_CMD_STATUS_ERROR;
+                } else {
+                    cmd_status = LCD_CMD_STATUS_SUCCESS;
                 }
+                // return a status response via the sender's response queue
+                xQueueSend(lcd_msg.response_queue, &cmd_status, portMAX_DELAY);
+                break;
+            }
+            case LCD_CMD_DRAW_SHIP:{ // Draw the Battleship rectangle identified in the message
+                if(!battleship_draw_ship(&lcd_msg.payload.battleship)){
+                    // defined in battleship.c
+                    cmd_status = LCD_CMD_STATUS_ERROR;
+                } else {
+                    cmd_status = LCD_CMD_STATUS_SUCCESS;
+                }
+                // return a status response via the sender's response queue
+                xQueueSend(lcd_msg.response_queue, &cmd_status, portMAX_DELAY);
+                break;
+            }
+            case LCD_CONSOLE_DRAW_MESSAGE:{
+                if(!lcd_console_draw_string(&lcd_msg.payload.console, lcd_msg.payload.console.y_offset / LCD_CONSOLE_LINE_HEIGHT)){ 
+                    // defined in lcd_console.c
+                    cmd_status = LCD_CMD_STATUS_ERROR;
+                } else {
+                    cmd_status = LCD_CMD_STATUS_SUCCESS;
+                }
+                // return a status response via the sender's response queue
+                xQueueSend(lcd_msg.response_queue, &cmd_status, portMAX_DELAY);
                 break;
             }
             default: {
+                printf("Received invalid LCD command: %d\n", lcd_msg.command);
+                cmd_status = LCD_CMD_STATUS_ERROR;
+                // return a status response via the sender's response queue
+                xQueueSend(lcd_msg.response_queue, &cmd_status, portMAX_DELAY);
                 break;
             }
         }
@@ -77,18 +118,18 @@ LCD Task Initialization
 bool task_lcd_init(void){
     BaseType_t result;
     
+    // Use a FreeRTOS queue with a configurable length (default: 10)
     xQueue_LCD = xQueueCreate(10, sizeof(lcd_msg_t));
-    if(xQueue_LCD == NULL)
-    {
+    if(xQueue_LCD == NULL){
         return false;
     }
 
     result= xTaskCreate(
-        task_lcd,                       // Task function
-        "LCD Task",                     // Task name
-        5*configMINIMAL_STACK_SIZE,    // Stack size
-        NULL,                           // Task parameters
-        tskIDLE_PRIORITY+1,              // Task priority
+        task_lcd, // Task function (see above, defined in this file)
+        "LCD Task", // Task name
+        8*configMINIMAL_STACK_SIZE, // Stack size = 8*128 = 1024bytes
+        NULL, // Task parameters
+        2, // Task priority=2 (specified in hw2.pdf)
         NULL                            // Task handle
     );
     if(result != pdPASS){

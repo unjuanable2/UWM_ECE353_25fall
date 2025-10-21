@@ -17,16 +17,27 @@
 #include "drivers.h"
 #include "rtos_events.h"
 
+// Each square of the Battleship game board shall be 20x20 pixels
 #define BATTLESHIP_BOX_WIDTH   20
 #define BATTLESHIP_BOX_HEIGHT  20
+
 #define BATTLESHIP_BORDER_WIDTH 4
 
-#define BATTLESHIP_PLAYER_0_COLOR LCD_COLOR_BLUE
-#define BATTLESHIP_PLAYER_1_COLOR LCD_COLOR_RED
-#define BATTLESHIP_CURSOR_COLOR LCD_COLOR_GREEN
+// #define BATTLESHIP_PLAYER_0_COLOR LCD_COLOR_BLUE
+// #define BATTLESHIP_PLAYER_1_COLOR LCD_COLOR_RED
+// #define BATTLESHIP_CURSOR_COLOR LCD_COLOR_GREEN
 
-#define BATTLE_SHIP_LEFT_MARGIN  10 
-#define BATTLE_SHIP_TOP_MARGIN   20 
+#define BATTLESHIP_LEFT_MARGIN  10 
+#define BATTLESHIP_TOP_MARGIN   20 
+
+typedef enum{
+    BATTLESHIP_TYPE_CARRIER, // 5 spaces
+    BATTLESHIP_TYPE_BATTLESHIP, // 4 spaces
+    BATTLESHIP_TYPE_CRUISER, // 3 spaces
+    BATTLESHIP_TYPE_SUBMARINE, // 3 spaces
+    BATTLESHIP_TYPE_DESTROYER, // 2 spaces
+    BATTLESHIP_TYPE_NONE
+} battleship_type_t;
 
 typedef enum {
     LCD_BOX_STATUS_HIT,
@@ -37,11 +48,10 @@ typedef enum {
 typedef struct{
     uint8_t row; // Row (0-9)
     uint8_t col; // Column (0-9)
-    uint16_t border_color;
-    uint16_t fill_color
-    // uint8_t player_id; // Player ID 
-    // uint8_t ship_size;     // Size of the ship
-    // uint8_t ship_orientation; // 0 = horizontal, 1 = vertical
+    uint16_t border_color; // Border color of the box
+    uint16_t fill_color; // Fill color of the box
+    battleship_type_t type; // Type of ship
+    bool horizontal; // Orientation of the ship: true = horizontal, false = vertical
 } battleship_payload_t;
 
 bool battleship_draw_game_board(uint8_t player_id);

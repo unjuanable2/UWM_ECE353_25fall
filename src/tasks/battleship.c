@@ -10,6 +10,7 @@
  */
 
  #include "battleship.h"
+ #include "task_lcd.h"
 
  #ifdef ECE353_FREERTOS
 
@@ -23,8 +24,8 @@
  */
 bool battleship_get_box_coordinates(lcd_coord_t *coord, uint8_t col, uint8_t row){
     if( row < 10 && col < 10){
-        coord->x = BATTLE_SHIP_LEFT_MARGIN + (col * BATTLESHIP_BOX_WIDTH);
-        coord->y = BATTLE_SHIP_TOP_MARGIN + (row * BATTLESHIP_BOX_HEIGHT);
+        coord->x = BATTLESHIP_LEFT_MARGIN + (col * BATTLESHIP_BOX_WIDTH);
+        coord->y = BATTLESHIP_TOP_MARGIN + (row * BATTLESHIP_BOX_HEIGHT);
         return true;
     } else {
         return false; // Invalid row or column
@@ -46,7 +47,6 @@ bool battleship_draw_game_board(uint8_t player_id){
     for(row = 0; row <= 9; row++){
         for(col = 0; col <= 9; col++){
             if(!battleship_get_box_coordinates(&coord, col, row)){
-                printf("Failed to get box coordinates for row: %d, col: %d\n", row, col);
                 return false; // Failed to get box coordinates
             }
             // Draw the outer rectangle: a 20×20 pixel blue square
@@ -63,7 +63,7 @@ bool battleship_draw_game_board(uint8_t player_id){
                 coord.y + BATTLESHIP_BORDER_WIDTH/2, // y_start
                 BATTLESHIP_BOX_WIDTH - BATTLESHIP_BORDER_WIDTH, // width
                 BATTLESHIP_BOX_HEIGHT - BATTLESHIP_BORDER_WIDTH, // height
-                LCD_COLOR_WHITE, // fill color
+                LCD_COLOR_BLACK, // fill color
                 false); // not centered
         }
     }
@@ -113,8 +113,257 @@ bool battleship_draw_cursor(uint8_t col, uint8_t row, uint16_t border_color, uin
  * @return true 
  * @return false 
  */
-bool battleship_clear_cursor(uint8_t col, uint8_t row, uint8_t player_id)
-{
-    return false;
+bool battleship_clear_cursor(uint8_t col, uint8_t row, uint8_t player_id){
+    lcd_coord_t coord;
+    if(!battleship_get_box_coordinates(&coord, col, row)){
+        return false; // Failed to get box coordinates
+    }
+
+    lcd_draw_rectangle(
+        coord.x + BATTLESHIP_BORDER_WIDTH/2, // x_start
+        coord.y + BATTLESHIP_BORDER_WIDTH/2, // y_start
+        BATTLESHIP_BOX_WIDTH - BATTLESHIP_BORDER_WIDTH, // width
+        BATTLESHIP_BOX_HEIGHT - BATTLESHIP_BORDER_WIDTH, // height
+        LCD_COLOR_BLACK, // restore fill color to black
+        false); // not centered
+
+    return true;
+}
+
+bool battleship_draw_ship(battleship_payload_t *ship){
+    if(ship == NULL){
+        return false;
+    }
+
+    // Determine ship length and name based on type
+    uint8_t ship_length;
+    char *ship_name;
+    if(ship->type == BATTLESHIP_TYPE_CARRIER){
+        ship_length = 5;
+        ship_name = "Carrier";
+    } else if(ship->type == BATTLESHIP_TYPE_BATTLESHIP){
+        ship_length = 4;
+        ship_name = "Battleship";
+    } else if(ship->type == BATTLESHIP_TYPE_CRUISER || ship->type == BATTLESHIP_TYPE_SUBMARINE){
+        ship_length = 3;
+        ship_name = "Cruiser/Submarine";
+    } else if(ship->type == BATTLESHIP_TYPE_DESTROYER){
+        ship_length = 2;
+        ship_name = "Destroyer";
+    } else {
+        return false; // Invalid ship type
+    }
+
+    // Validate all coordinate parameters before drawing
+    if(ship->col >= 10 || ship->row >= 10){ // Invalid starting coordinates
+        printf("Correctly detected invalid ship placement (invalid coordinates)\n");
+        return false; 
+    }
+    if(ship->horizontal){// Horizontal ship
+        if(ship->col + ship_length > 10){
+            printf("Correctly detected invalid ship placement (too far right)\n");
+            return false; 
+        }
+    } else { // Vertical ship
+        if(ship->row + ship_length > 10){
+            printf("Correctly detected invalid ship placement (too far down)\n");
+            return false; 
+        }
+    }
+
+    // Draw the ship on the LCD
+    if(ship->horizontal){ // Horizontal ship
+        for(uint8_t i = 0; i < ship_length; i++){
+            if(!battleship_draw_cursor(ship->col+i, ship->row, LCD_COLOR_BLUE, LCD_COLOR_BLUE)){
+                printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row, ship->col+i);
+                return false;
+            }
+        }
+        // Successfully drew the ship
+        printf("Drew %s successfully at (%d, %d)\n",ship_name, ship->row, ship->col);
+    } else { // Vertical ship
+        for(uint8_t i = 0; i < ship_length; i++){
+            if(!battleship_draw_cursor(ship->col, ship->row+i, LCD_COLOR_BLUE, LCD_COLOR_BLUE)){
+                printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row+i, ship->col);
+                return false;
+            }
+        }
+        // Successfully drew the ship
+        printf("Drew %s successfully at (%d, %d)\n", ship_name, ship->row, ship->col);
+    }
+
+    return true;
+}
+
+/**
+ * @brief Sends a message to draw all valid ships on the LCD. 
+ * Only used in hw02.c
+ * 
+ * @param xQueue_LCD 
+ * @param xQueue_LCD_response 
+ * @return true 
+ * @return false 
+ */
+bool send_draw_valid_ships(QueueHandle_t xQueue_LCD, QueueHandle_t xQueue_LCD_response){
+    // send LCD_CMD_DRAW_SHIP for each ship
+    lcd_msg_t lcd_msg;
+    lcd_msg.command = LCD_CMD_DRAW_SHIP;
+    lcd_msg.response_queue = xQueue_LCD_response;
+    battleship_payload_t ship;
+    
+    // variable to hold response status from LCD task
+    lcd_cmd_status_t cmd_status;
+    
+    // Carrier (9,0) (horizontal)
+    ship.row = 9;
+    ship.col = 0;
+    ship.border_color = LCD_COLOR_BLUE;
+    ship.fill_color = LCD_COLOR_BLUE;
+    ship.horizontal = true;
+    ship.type = BATTLESHIP_TYPE_CARRIER; // 5 spaces
+    lcd_msg.payload.battleship = ship;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+    // Wait for response
+    xQueueReceive(xQueue_LCD_response, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_SUCCESS){
+        printf("LCD_CMD_DRAW_SHIP for carrier (valid placement) failed\n");
+        return false;
+    }
+
+    // Battleship (0,0) (horizontal)
+    ship.row = 0;
+    ship.col = 0;
+    ship.border_color = LCD_COLOR_BLUE;
+    ship.fill_color = LCD_COLOR_BLUE;
+    ship.horizontal = true;
+    ship.type = BATTLESHIP_TYPE_BATTLESHIP;
+    lcd_msg.payload.battleship = ship;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+    // Wait for response
+    xQueueReceive(xQueue_LCD_response, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_SUCCESS){
+        printf("LCD_CMD_DRAW_SHIP for battleship (valid placement) failed\n");
+        return false;
+    }
+
+    // Destroyer (2,2) (Vertical)
+    ship.row = 2;
+    ship.col = 2;
+    ship.border_color = LCD_COLOR_BLUE;
+    ship.fill_color = LCD_COLOR_BLUE;
+    ship.horizontal = false;
+    ship.type = BATTLESHIP_TYPE_DESTROYER;
+    lcd_msg.payload.battleship = ship;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+    // Wait for response
+    xQueueReceive(xQueue_LCD_response, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_SUCCESS){
+        printf("LCD_CMD_DRAW_SHIP for destroyer (valid placement)failed\n");
+        return false;
+    }
+    
+    // Submarine (5,5) (horizontal)
+    ship.row = 5;
+    ship.col = 5;
+    ship.border_color = LCD_COLOR_BLUE;
+    ship.fill_color = LCD_COLOR_BLUE;
+    ship.horizontal = true;
+    ship.type = BATTLESHIP_TYPE_SUBMARINE;
+    lcd_msg.payload.battleship = ship;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+    // Wait for response
+    xQueueReceive(xQueue_LCD_response, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_SUCCESS){
+        printf("LCD_CMD_DRAW_SHIP for submarine (valid placement) failed\n");
+        return false;
+    }
+
+    // Cruiser (7,7) (vertical)
+    ship.row = 7;
+    ship.col = 7;
+    ship.border_color = LCD_COLOR_BLUE;
+    ship.fill_color = LCD_COLOR_BLUE;
+    ship.horizontal = false;
+    ship.type = BATTLESHIP_TYPE_CRUISER;
+    lcd_msg.payload.battleship = ship;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+    // Wait for response
+    xQueueReceive(xQueue_LCD_response, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_SUCCESS){
+        printf("LCD_CMD_DRAW_SHIP for cruiser (valid placement) failed\n");
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * @brief Sends a message to draw all invalid ships on the LCD.
+ * Only used in hw02.c
+ * 
+ * @param xQueue_LCD 
+ * @param xQueue_LCD_response 
+ * @return true 
+ * @return false 
+ */
+bool send_draw_invalid_ships(QueueHandle_t xQueue_LCD, QueueHandle_t xQueue_LCD_response){
+    // send LCD_CMD_DRAW_SHIP for each ship
+    lcd_msg_t lcd_msg;
+    lcd_msg.command = LCD_CMD_DRAW_SHIP;
+    lcd_msg.response_queue = xQueue_LCD_response;
+    battleship_payload_t ship;
+    
+    // variable to hold response status from LCD task
+    lcd_cmd_status_t cmd_status;
+    
+    // Battleship (0,7) (horizontal) - invalid
+    ship.row = 0;
+    ship.col = 7;
+    ship.border_color = LCD_COLOR_BLUE;
+    ship.fill_color = LCD_COLOR_BLUE;
+    ship.horizontal = true;
+    ship.type = BATTLESHIP_TYPE_BATTLESHIP;
+    lcd_msg.payload.battleship = ship;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+    // Wait for response
+    xQueueReceive(xQueue_LCD_response, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_ERROR){
+        printf("LCD_CMD_DRAW_SHIP for battleship (invalid placement) did not fail as expected\n");
+        return false;
+    }
+
+    // Submarine (8,0) (vertical) - invalid
+    ship.row = 8;
+    ship.col = 0;
+    ship.border_color = LCD_COLOR_BLUE;
+    ship.fill_color = LCD_COLOR_BLUE;
+    ship.horizontal = false;
+    ship.type = BATTLESHIP_TYPE_SUBMARINE;
+    lcd_msg.payload.battleship = ship;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+    // Wait for response
+    xQueueReceive(xQueue_LCD_response, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_ERROR){
+        printf("LCD_CMD_DRAW_SHIP for submarine (invalid placement) did not fail as expected\n");
+        return false;
+    }
+
+    // Carrier (15,0) (vertical) - invalid
+    ship.row = 15;
+    ship.col = 0;
+    ship.border_color = LCD_COLOR_BLUE;
+    ship.fill_color = LCD_COLOR_BLUE;
+    ship.horizontal = false;
+    ship.type = BATTLESHIP_TYPE_CARRIER;
+    lcd_msg.payload.battleship = ship;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+    // Wait for response
+    xQueueReceive(xQueue_LCD_response, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_ERROR){
+        printf("LCD_CMD_DRAW_SHIP for carrier (invalid placement) did not fail as expected\n");
+        return false;
+    }
+
+    return true;
 }
 #endif

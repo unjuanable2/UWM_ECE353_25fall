@@ -22,20 +22,21 @@
 typedef enum {
     LCD_CMD_CLEAR_SCREEN,
     LCD_CMD_DRAW_BOARD,
-    LCD_CMD_DRAW_CURSOR,
+    LCD_CMD_DRAW_TILE,
+    LCD_CMD_DRAW_SHIP,
     LCD_CONSOLE_DRAW_MESSAGE,
 } lcd_command_t;
 
 typedef enum {
-    LCD_CMD_STATUS_SUCCESS,
+    LCD_CMD_STATUS_SUCCESS, // =0
     LCD_CMD_STATUS_ERROR,
 } lcd_cmd_status_t;
 
 typedef struct {
     lcd_command_t command;  // Command to execute
-    // defined in task_lcd.h
+    // lcd_command_t: see above, defined in task_lcd.h
     QueueHandle_t response_queue; // Queue for receiving messages from LCD gatekeeper task
-    // defined in FreeRTOS/Source/include/queue.h
+    // QueueHandle_t: defined in FreeRTOS/Source/include/queue.h
     union {
         lcd_console_payload_t console; // Console payload
         // defined in lcd_console.h
@@ -50,11 +51,9 @@ typedef struct {
  */
 extern QueueHandle_t xQueue_LCD;
 
-/* LCD Task */
-void task_lcd(void *pvParameters);
-
-/* LCD Task Initialization */
-bool task_lcd_init(void);
+// defined in task_lcd.c
+void task_lcd(void *pvParameters); /* LCD Task */
+bool task_lcd_init(void); /* LCD Task Initialization */
 
 #endif
 #endif /* TASK_LCD_H */
