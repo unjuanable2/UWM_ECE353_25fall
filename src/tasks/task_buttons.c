@@ -10,6 +10,8 @@
  */
 
  #include "task_buttons.h"
+ #include "task_console.h"
+ #include "rtos_events.h"
 
  #ifdef ECE353_FREERTOS
  /**
@@ -26,7 +28,7 @@
   */
 void task_buttons(void *arg) {
     (void)arg; // Unused parameter
-
+    // task_console_printf("Button task started\r\n");
     uint32_t button_count[3] = {0,0,0};
     while (1){
         // Monitor button SW1
@@ -34,7 +36,9 @@ void task_buttons(void *arg) {
             button_count[0]++;
 
             if(button_count[0] == 2){
-                printf("Button SW1 Pressed ...\n\r");
+                // printf("Button SW1 Pressed\n\r");
+                task_console_printf("Button SW1 Pressed\r\n");
+                // defined in task_console.c
                 xEventGroupSetBits(ECE353_RTOS_Events, EVENT_BUTTON_SW1_PRESSED);
             }
         } else {
@@ -46,7 +50,8 @@ void task_buttons(void *arg) {
             button_count[1]++;
 
             if(button_count[1] == 2){
-                printf("Button SW2 Pressed ...\n\r");
+                task_console_printf("Button SW2 Pressed ...\r\n");
+                // defined in task_console.c
                 xEventGroupSetBits(ECE353_RTOS_Events, EVENT_BUTTON_SW2_PRESSED);
             }
         } else {
@@ -58,7 +63,8 @@ void task_buttons(void *arg) {
             button_count[2]++;
 
             if(button_count[2] == 2){
-                printf("Button SW3 Pressed ...\n\r");
+                task_console_printf("Button SW3 Pressed ...\r\n");
+                // defined in task_console.c
                 xEventGroupSetBits(ECE353_RTOS_Events, EVENT_BUTTON_SW3_PRESSED);
             }
         } else {
@@ -85,8 +91,7 @@ bool task_button_init(void){
         NULL
     );
 
-    if(result != pdPASS)
-    {
+    if(result != pdPASS){
         return false;
     }
 

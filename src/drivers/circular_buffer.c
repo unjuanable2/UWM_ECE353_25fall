@@ -78,19 +78,17 @@ void circular_buffer_delete(circular_buffer_t *buffer)
 // Parameters
 //    buffer  :   The address of the circular buffer.
 //*****************************************************************************
-bool circular_buffer_empty(circular_buffer_t *buffer)
-{
-  /* ADD CODE */
+bool circular_buffer_empty(circular_buffer_t *buffer){
+  if (buffer == NULL) {
+    return true;
+  }
 
   /* Use the buffer->produce_count and buffer->consume count to determine if
    * the circular buffer is empty
    */
-  if (buffer->produce_count == buffer->consume_count)
-  {
+  if (buffer->produce_count == buffer->consume_count){
     return true;
-  }
-  else
-  {
+  } else {
     return false;
   }
 }
@@ -101,23 +99,22 @@ bool circular_buffer_empty(circular_buffer_t *buffer)
 // Parameters
 //    buffer  :   The address of the circular buffer.
 //*****************************************************************************
-bool circular_buffer_full(circular_buffer_t *buffer)
-{
-  /* ADD CODE */
+bool circular_buffer_full(circular_buffer_t *buffer){
+  if (buffer == NULL) {
+    return false;
+  }
 
   /* Use the buffer->produce_count and buffer->consume count to determine if
    * the circular buffer is full
    */
-
-  if ((buffer->produce_count - buffer->consume_count) == buffer->max_size)
-  {
+  if ((buffer->produce_count - buffer->consume_count) == buffer->max_size) {
     return true;
-  }
-  else
-  {
+  } else {
     return false;
   }
 }
+
+
 //*****************************************************************************
 // Adds a character to the circular buffer.
 //
@@ -127,12 +124,13 @@ bool circular_buffer_full(circular_buffer_t *buffer)
 //*******************************************************************************
 bool circular_buffer_add(circular_buffer_t *buffer, char c)
 {
-  /* ADD CODE */
+  if (buffer == NULL) {
+    return false;
+  }
 
   // Use the function defined above to determine if the circular buffer is full
   // If the circular buffer is full, return false.
-  if (circular_buffer_full(buffer))
-  {
+  if (circular_buffer_full(buffer)){
     return false;
   }
 
@@ -159,12 +157,13 @@ bool circular_buffer_remove(circular_buffer_t *buffer, char *c)
 {
   char return_char;
 
-  /* ADD CODE */
+  if (buffer == NULL) {
+    return false;
+  }
 
   // If the circular buffer is empty, return 0.
   // Use the function defined above to determine if the circular buffer is empty
-  if (circular_buffer_empty(buffer))
-  {
+  if (circular_buffer_empty(buffer)) {
     return false;
   }
 

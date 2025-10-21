@@ -103,7 +103,7 @@ bool task_console_resources_init_rx(void){
         "Console_Rx",
         configMINIMAL_STACK_SIZE, // Stack depth in words
         NULL, // No parameters
-        tskIDLE_PRIORITY + 1, // Priority (数字越小优先级越高)
+        tskIDLE_PRIORITY + 1, // Task Priority (数字越大优先级越高)
         // The bottom-half task is typically assigned a higher priority than other FreeRTOS tasks 
         // to ensure that incoming data is processed promptly.
         &TaskHandle_Console_Rx // Task handle

@@ -19,6 +19,7 @@ char APP_DESCRIPTION[] = "ECE353: ICE 10 - FreeRTOS UART Tx IRQ + Buffering";
 /*****************************************************************************/
 /* Macros                                                                    */
 /*****************************************************************************/
+EventGroupHandle_t ECE353_RTOS_Events;
 
 /*****************************************************************************/
 /* Global Variables                                                          */
@@ -49,10 +50,10 @@ void app_init_hw(void)
     printf("* Name:%s\n\r", NAME);
     printf("**************************************************\n\r");
 
-    // Initialize LEDs
-    rslt = leds_init_gpio();
+    // Initialize buttons
+    rslt = buttons_init_gpio();
     if (rslt != CY_RSLT_SUCCESS){
-        printf("Error: leds_init_gpio failed\r\n");
+        printf("Error: buttons_init_gpio failed\r\n");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }
@@ -67,8 +68,17 @@ void app_init_hw(void)
  */
 void app_main(void)
 {
+    ECE353_RTOS_Events = xEventGroupCreate();
+    configASSERT(ECE353_RTOS_Events != NULL);
+
     if(!task_console_init()){
         printf("Console initialization failed!\n\r");
+        for(int i = 0; i < 10000; i++);
+        CY_ASSERT(0);
+    }
+
+    if(!task_button_init()){
+        task_console_printf("Button task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }

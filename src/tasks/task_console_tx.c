@@ -17,21 +17,18 @@
 
 /**
  * @brief
- * This file contains the implementation of the console transmit (Tx) task.
- * The task is responsible for sending characters to the UART.
+ * This file contains the implementation of the console transmit (Tx) gatekeeper task (task_console_tx()),
+ * which is responsible for dequeuing and transmitting messages via UART.
+ * 具体来说：add the characters to a circular buffer that is accessed by the UART interrupt service routine (ISR).
  * 
- * Tasks can print messages by sending the string to task_console_tx() using
- * a FreeRTOS queue.
- *
- * task_console_tx() will add the characters to a circular buffer that is
- * accessed by the UART interrupt service routine (ISR).
+ * Any task that needs to print a message to the console must enqueue the message into a
+ * FreeRTOS queue (QueueHandle_t xQueue_Console_Tx) monitored by this gatekeeper task.
  */
 
-/* ADD CODE*/
 
 /* Global Variables */
+circular_buffer_t *circular_buffer_tx; // allocate space for the circular buffer
 QueueHandle_t xQueue_Console_Tx; // allocate space for the transmit queue
-console_buffer_t *tx_circular_buffer; // allocate space for the circular buffer
 TaskHandle_t TaskHandle_Console_Tx;
 
 /**
@@ -41,18 +38,21 @@ TaskHandle_t TaskHandle_Console_Tx;
  * @return false if initialization fails
  * @return false 
  */
-bool task_console_resources_init_tx(void)
-{
+bool task_console_resources_init_tx(void){
     BaseType_t rslt;
 
     // Init the circular buffer
-    tx_circular_buffer = circular_buffer_init(CONSOLE_MAX_MESSAGE_LENGTH);
-    if (tx_circular_buffer == NULL){
+    circular_buffer_tx = circular_buffer_init(CONSOLE_MAX_MESSAGE_LENGTH);
+    // circular_buffer_init(): defined in circular_buffer.c
+    // CONSOLE_MAX_MESSAGE_LENGTH: defined in task_console.h
+    if (circular_buffer_tx == NULL){
         return false;
     }
 
-    // Init the queue
-    xQueue_Console_Tx = xQueueCreate(CONSOLE_QUEUE_LENGTH, sizeof(console_buffer_t));
+    // Init a FreeRTOS Queue used to maintain message order
+    xQueue_Console_Tx = xQueueCreate(CONSOLE_QUEUE_LENGTH, sizeof(console_buffer_t *));
+    // CONSOLE_QUEUE_LENGTH: defined in task_console.h
+    // console_buffer_t: defined in task_console.h
     if (xQueue_Console_Tx == NULL){
         return false;
     }
@@ -63,9 +63,12 @@ bool task_console_resources_init_tx(void)
         "Console_Tx", // Name of the task (for debugging)
         configMINIMAL_STACK_SIZE, // Stack depth in words
         NULL, // No parameters
-        tskIDLE_PRIORITY + 1, // Priority (数字越小优先级越高)
+        tskIDLE_PRIORITY + 1, // Task Priority (数字越大优先级越高)
         &TaskHandle_Console_Tx // Task handle
     );
+    if (rslt != pdPASS){
+        return false;
+    }
 
     return true; // Resources initialized successfully
 }
@@ -78,29 +81,41 @@ bool task_console_resources_init_tx(void)
 void task_console_tx(void *param)
 {
     (void)param; // Unused parameter
-    console_buffer_t tx_msg;
+    console_buffer_t *tx_msg;
 
     while (1){
         // Wait for console_buffer_t message from the queue
         if (xQueueReceive(xQueue_Console_Tx, &tx_msg, portMAX_DELAY) == pdTRUE){
-            // Successfully received a message from the queue
+            // Successfully received a message (stored in tx_msg of type console_buffer_t) from the queue
 
-            /* ADD CODE */
-            /* Send the message to the circular buffer */
+            // Character-by-Character, copy the message into the circular buffer
+            for (uint32_t i = 0; i < tx_msg->index; i++) {
+                // If the Circular Buffer is full, sleep for 5mS
+                while (circular_buffer_full(circular_buffer_tx)) {
+                    vTaskDelay(pdMS_TO_TICKS(5));
+                }
+                // Add each byte into the circular buffer
+                cyhal_uart_enable_event( // Make sure adding each character is completed without interruption
+                    &cy_retarget_io_uart_obj, 
+                    CYHAL_UART_IRQ_TX_EMPTY, 
+                    INT_PRIORITY_CONSOLE, 
+                    false
+                );
+                circular_buffer_add(circular_buffer_tx, tx_msg->data[i]);
+                // Enable Tx Empty Interrupts
+                cyhal_uart_enable_event(
+                    &cy_retarget_io_uart_obj, // UART object
+                    CYHAL_UART_IRQ_TX_EMPTY, // Event
+                    INT_PRIORITY_CONSOLE, // Interrupt priority = 5, defined in task_console.h
+                    true // Enable
+                );
+            }
 
-            // Free the data that was sent from console_buffer_t
-            vPortFree(tx_msg.data);
+            // Free the data that was sent from [console_buffer_t tx_msg] to the heap
+            vPortFree(tx_msg->data);
+            // Free the console_buffer_t structure itself
+            vPortFree(tx_msg);
         }
-
-        // (A for loop) examine each character in the string
-
-            // If the circular buffer is full, wait until there is space: vTaskDelay(5);
-        
-            // Add each byte into the circular buffer
-
-            // Enable the UART Tx interrupt
-
-        // Free the data that was sent from console_buffer_t
     }
 }
 
@@ -118,39 +133,57 @@ void task_console_tx(void *param)
  * @param str_ptr Pointer to the format string.
  * @param ...     Additional arguments for formatting.
  */
-void task_console_printf(char *str_ptr, ...)
-{
-    console_buffer_t console_buffer;
+void task_console_printf(char *str_ptr, ...){
+    // Allocate a console buffer
+    console_buffer_t *console_buffer = pvPortMalloc(sizeof(console_buffer_t));
+    if (console_buffer == NULL) {
+        // Handle memory allocation failure
+        return;
+    }
+    // Allocate the message buffer
     char *message_buffer;
+    message_buffer = pvPortMalloc(CONSOLE_MAX_MESSAGE_LENGTH);
+    // CONSOLE_MAX_MESSAGE_LENGTH: defined in task_console.h
+
     char *task_name;
-    uint32_t length = 0;
+    uint32_t length1 = 0;
+    uint32_t length2 = 0;
     va_list args;
 
-    /* ADD CODE */
-    /* Allocate the message buffer */
-
-    if (message_buffer)
-    {
+    
+    if (message_buffer){
         va_start(args, str_ptr);
         task_name = pcTaskGetName(xTaskGetCurrentTaskHandle());
-        length = snprintf(message_buffer, CONSOLE_MAX_MESSAGE_LENGTH, "%-16s : ",
-                              task_name);
-
-        vsnprintf((message_buffer + length), (CONSOLE_MAX_MESSAGE_LENGTH - length),
-                  str_ptr, args);
-
+        // 获取当前任务的名字（字符串）
+        // xTaskGetCurrentTaskHandle(): defined in task.h, returns the handle of the currently running task
+        // pcTaskGetName()：根据句柄返回任务名
+        length1 = snprintf(message_buffer, CONSOLE_MAX_MESSAGE_LENGTH, "%-16s : ", task_name);
+        // 返回值 length1 是写入的字符数（不含终止符）
+        if(length1 >= CONSOLE_MAX_MESSAGE_LENGTH){
+            length1 = CONSOLE_MAX_MESSAGE_LENGTH - 1; // 确保不会越界
+        }
+        length2 = vsnprintf((message_buffer + length1), (CONSOLE_MAX_MESSAGE_LENGTH - length1), str_ptr, args);
+        // 从 str_ptr 和 args 中取出格式字符串与参数，写入到缓冲区。
+        // message_buffer + length：表示在刚才任务名前缀之后继续写。
+        // (CONSOLE_MAX_MESSAGE_LENGTH - length)：防止越界，计算剩余可写空间。
         va_end(args);
 
-        /* ADD CODE */
-        /* Initialize the console buffer */
+        uint32_t total_length = length1 + length2;
+        if (total_length >= CONSOLE_MAX_MESSAGE_LENGTH){
+            total_length = CONSOLE_MAX_MESSAGE_LENGTH - 1; // Ensure null terminator fits
+        }
+        // Initialize the fields of the console buffer
+        console_buffer->data = message_buffer;
+        console_buffer->index = total_length; // +1 for null terminator
 
-        /* ADD CODE */
-        /* The receiver task is responsible to free the memory from here on */
-
-    }
-    else
-    {
-        /* pvPortMalloc failed. Handle error */
+        // Send the message to the gatekeeper task using a FreeRTOS Queue
+        if (xQueueSend(xQueue_Console_Tx, &console_buffer, portMAX_DELAY) != pdTRUE) {
+            // Handle error
+            vPortFree(console_buffer->data);
+            vPortFree(console_buffer);
+        }
+    } else {
+        // pvPortMalloc failed. Handle error
         CY_ASSERT(0); // Halt the processor
     }
 }

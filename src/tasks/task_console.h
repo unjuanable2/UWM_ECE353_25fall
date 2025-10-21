@@ -48,10 +48,16 @@ extern TaskHandle_t TaskHandle_Console_Tx;
 // Handle for the Console UART
 extern cyhal_uart_t cy_retarget_io_uart_obj;
 
-bool task_console_init(void); // defined in task_console.c
-bool task_console_resources_init_rx(void); // defined in task_console_rx.c
-bool task_console_resources_init_tx(void); // defined in task_console_tx.c
-void task_console_printf(char *str_ptr, ...); // defined in task_console_tx.c
+// defined in task_console.c
+bool task_console_init(void); 
+void console_event_handler(void *handler_arg, cyhal_uart_event_t event);
+// defined in task_console_rx.c
+bool task_console_resources_init_rx(void);
+void task_console_rx(void *param);
+// defined in task_console_tx.c
+bool task_console_resources_init_tx(void); 
+void task_console_printf(char *str_ptr, ...);
+void task_console_tx(void *param);
 
 
 #endif

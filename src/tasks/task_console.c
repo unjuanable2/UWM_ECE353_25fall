@@ -37,7 +37,7 @@ void console_event_handler(void *handler_arg, cyhal_uart_event_t event){
         // 1：Timeout in milliseconds to wait for a character to be received。 
             // 如果在 1 ms 内没有收到字符，这个函数会返回超时（不会卡死在那等）
 
-        // Echo the character to hardware FIFO：把刚刚接收到的字符 c 再原样通过 UART 发出去
+        // Echo the character to hardware FIFO UART：把刚刚接收到的字符 c 再原样通过 UART 发出去
         cyhal_uart_putc(&cy_retarget_io_uart_obj, c);
 
         // If the current character is equal to backspace or delete, remove the last character from the array
@@ -51,13 +51,13 @@ void console_event_handler(void *handler_arg, cyhal_uart_event_t event){
             // Null terminate the string
             produce_console_buffer->data[produce_console_buffer->index] = '\0';
 
-            // Reset the index for the next time
-            produce_console_buffer->index = 0;
-
             // Switch the produced and consume buffers
             console_buffer_t *temp = produce_console_buffer;
             produce_console_buffer = consume_console_buffer;
             consume_console_buffer = temp;
+
+            // Reset the index for the next time
+            produce_console_buffer->index = 0;
 
             // Send a task notification to the console task, move TaskHandle_Console_Rx from Blocked state to Ready state
             vTaskNotifyGiveFromISR(TaskHandle_Console_Rx, &xHigherPriorityTaskWoken);
@@ -79,11 +79,22 @@ void console_event_handler(void *handler_arg, cyhal_uart_event_t event){
     }
 
     if ((event & CYHAL_UART_IRQ_TX_EMPTY) == CYHAL_UART_IRQ_TX_EMPTY) {
-        // If the circular buffer is empty, disable the UART Tx interrupt
-        // If the circular buffer is not empty, transmit: send the next char/byte from the circular buffer to the UART
-        
+        // If the circular buffer is empty, disable the UART Tx interrupt to prevent unnecessary interrupts
+        if (circular_buffer_empty(circular_buffer_tx)) {
+            cyhal_uart_enable_event(
+                &cy_retarget_io_uart_obj, // UART object
+                CYHAL_UART_IRQ_TX_EMPTY, // Event
+                INT_PRIORITY_CONSOLE, // Interrupt priority = 5, defined in task_console.h
+                false // Disable
+            );
+        } else { // If the circular buffer is not empty, transmit: send the next char/byte from the circular buffer to the UART
+            char ch;
+            circular_buffer_remove(circular_buffer_tx, &ch);
+            cyhal_uart_putc(&cy_retarget_io_uart_obj, ch);
+        }
     } else {
     }
+
 }
 
 /**
@@ -113,12 +124,12 @@ bool task_console_init(void){
         );
     }
 
-    /* Initialize UART Tx Resources 
+    /* Initialize UART Tx Resources */
     if (!task_console_resources_init_tx()){
         return false; // Initialization failed
     } else {
         
-    }*/
+    }
     
     return true; // Initialization successful
 }
