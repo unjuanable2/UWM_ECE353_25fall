@@ -363,7 +363,6 @@ bool send_draw_invalid_ships(QueueHandle_t xQueue_LCD, QueueHandle_t xQueue_LCD_
         printf("LCD_CMD_DRAW_SHIP for carrier (invalid placement) did not fail as expected\n");
         return false;
     }
-
     return true;
 }
 #endif
