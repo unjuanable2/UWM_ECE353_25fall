@@ -104,7 +104,7 @@ void console_event_handler(void *handler_arg, cyhal_uart_event_t event){
  * @return false
  */
 bool task_console_init(void){
-    /* Register a function for the UART ISR*/
+    /* Register a function for the UART ISR */
     cyhal_uart_register_callback(
         &cy_retarget_io_uart_obj, // UART object
         console_event_handler, // Event handler: the function to call when an interrupt occurs
@@ -119,7 +119,7 @@ bool task_console_init(void){
         cyhal_uart_enable_event(
             &cy_retarget_io_uart_obj, // UART object
             CYHAL_UART_IRQ_RX_NOT_EMPTY, // Event
-            7, // Interrupt priority, 数值越小优先级越高
+            INT_PRIORITY_CONSOLE, // = 5, defined in task_console.h, 数值越小优先级越高
             true // Enable
         );
     }
@@ -128,7 +128,6 @@ bool task_console_init(void){
     if (!task_console_resources_init_tx()){
         return false; // Initialization failed
     } else {
-        
     }
     
     return true; // Initialization successful

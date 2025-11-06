@@ -34,7 +34,7 @@ cy_rslt_t joystick_init(void)
 {
     cy_rslt_t rslt;
 
-    /* Initialize ADC.*/
+    /* Initialize ADC */
     rslt = cyhal_adc_init(&joystick_adc_obj, PIN_ANALOG_JOY_X, NULL);
     if(rslt != CY_RSLT_SUCCESS)
     {

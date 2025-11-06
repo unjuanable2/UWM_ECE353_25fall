@@ -37,7 +37,7 @@ void task_buttons(void *arg) {
 
             if(button_count[0] == 2){
                 // printf("Button SW1 Pressed\n\r");
-                task_console_printf("Button SW1 Pressed\r\n");
+                // task_console_printf("Button SW1 Pressed\r\n");
                 // defined in task_console.c
                 xEventGroupSetBits(ECE353_RTOS_Events, EVENT_BUTTON_SW1_PRESSED);
             }
@@ -50,7 +50,8 @@ void task_buttons(void *arg) {
             button_count[1]++;
 
             if(button_count[1] == 2){
-                task_console_printf("Button SW2 Pressed ...\r\n");
+                // printf("Button SW2 Pressed\n\r");
+                // task_console_printf("Button SW2 Pressed ...\r\n");
                 // defined in task_console.c
                 xEventGroupSetBits(ECE353_RTOS_Events, EVENT_BUTTON_SW2_PRESSED);
             }
@@ -63,7 +64,8 @@ void task_buttons(void *arg) {
             button_count[2]++;
 
             if(button_count[2] == 2){
-                task_console_printf("Button SW3 Pressed ...\r\n");
+                // printf("Button SW3 Pressed\n\r");
+                // task_console_printf("Button SW3 Pressed ...\r\n");
                 // defined in task_console.c
                 xEventGroupSetBits(ECE353_RTOS_Events, EVENT_BUTTON_SW3_PRESSED);
             }

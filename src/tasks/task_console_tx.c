@@ -95,13 +95,9 @@ void task_console_tx(void *param)
                     vTaskDelay(pdMS_TO_TICKS(5));
                 }
                 // Add each byte into the circular buffer
-                cyhal_uart_enable_event( // Make sure adding each character is completed without interruption
-                    &cy_retarget_io_uart_obj, 
-                    CYHAL_UART_IRQ_TX_EMPTY, 
-                    INT_PRIORITY_CONSOLE, 
-                    false
-                );
+                taskENTER_CRITICAL(); // Make sure adding each character is completed without interruption
                 circular_buffer_add(circular_buffer_tx, tx_msg->data[i]);
+                taskEXIT_CRITICAL();
                 // Enable Tx Empty Interrupts
                 cyhal_uart_enable_event(
                     &cy_retarget_io_uart_obj, // UART object
@@ -150,7 +146,6 @@ void task_console_printf(char *str_ptr, ...){
     uint32_t length2 = 0;
     va_list args;
 
-    
     if (message_buffer){
         va_start(args, str_ptr);
         task_name = pcTaskGetName(xTaskGetCurrentTaskHandle());
