@@ -41,12 +41,28 @@ static cyhal_gpio_t eeprom_cs_pin = NC;
  */
 bool system_sensors_eeprom_write(QueueHandle_t return_queue, uint16_t address, uint8_t data)
 {
-    bool status = false;
+    device_request_msg_t request = {
+        .device = DEVICE_EEPROM,
+        .operation = DEVICE_OP_WRITE,
+        .address = address,
+        .value = data,
+        .response_queue = return_queue
+    };
 
-    /* ADD CODE */
+    if (xQueueSend(Queue_EEPROM_Requests, &request, portMAX_DELAY) != pdTRUE)
+        return false;
 
-    return status;
-}   
+    if (return_queue != NULL)
+    {
+        device_response_msg_t response;
+        if (xQueueReceive(return_queue, &response, portMAX_DELAY) == pdTRUE)
+            return (response.status == DEVICE_OPERATION_STATUS_WRITE_SUCCESS);
+        else
+            return false;
+    }
+
+    return true;
+}
 
 /**
  * @brief 
@@ -63,11 +79,24 @@ bool system_sensors_eeprom_write(QueueHandle_t return_queue, uint16_t address, u
  */
 bool system_sensors_eeprom_read(QueueHandle_t return_queue, uint16_t address, uint8_t *data)
 {
-    bool status = false;
+    device_request_msg_t request = {
+        .device = DEVICE_EEPROM,
+        .operation = DEVICE_OP_READ,
+        .address = address,
+        .response_queue = return_queue
+    };
 
-    /* ADD CODE */
+    if (xQueueSend(Queue_EEPROM_Requests, &request, portMAX_DELAY) != pdTRUE)
+        return false;
 
-    return status;
+    device_response_msg_t response;
+    if (xQueueReceive(return_queue, &response, portMAX_DELAY) == pdTRUE)
+    {
+        *data = response.payload.eeprom;
+        return (response.status == DEVICE_OPERATION_STATUS_READ_SUCCESS);
+    }
+
+    return false;
 }
 
 /**
@@ -76,16 +105,48 @@ bool system_sensors_eeprom_read(QueueHandle_t return_queue, uint16_t address, ui
  * @param arg 
  */
 void task_eeprom(void *arg)
- {
-    (void) arg;
+{
+    (void)arg;
     device_request_msg_t request_packet;
     device_response_msg_t response_packet;
 
     task_console_printf("Starting EEPROM Task\r\n");
-
-    while(1)
+    
+    while (1)
     {
-        /* ADD CODE */
+        // Wait for a request
+        if (xQueueReceive(Queue_EEPROM_Requests, &request_packet, portMAX_DELAY) == pdTRUE)
+        {
+            // Take SPI semaphore (exclusive SPI access)
+            xSemaphoreTake(*SPI_Semaphore, portMAX_DELAY);
+
+            response_packet.device = DEVICE_EEPROM;
+
+            if (request_packet.operation == DEVICE_OP_WRITE)
+            {
+                eeprom_write_enable(eeprom_spi_obj, eeprom_cs_pin);
+                eeprom_write_byte(eeprom_spi_obj, eeprom_cs_pin, request_packet.address, request_packet.value);
+                eeprom_wait_for_write(eeprom_spi_obj, eeprom_cs_pin);
+                eeprom_write_disable(eeprom_spi_obj, eeprom_cs_pin);
+
+                response_packet.status = DEVICE_OPERATION_STATUS_WRITE_SUCCESS;
+            }
+            else if (request_packet.operation == DEVICE_OP_READ)
+            {
+                uint8_t val = eeprom_read_byte(eeprom_spi_obj, eeprom_cs_pin, request_packet.address);
+                response_packet.payload.eeprom = val;
+                response_packet.status = DEVICE_OPERATION_STATUS_READ_SUCCESS;
+            }
+
+            // Release SPI bus
+            xSemaphoreGive(*SPI_Semaphore);
+
+            // Send back response if needed
+            if (request_packet.response_queue != NULL)
+            {
+                xQueueSend(request_packet.response_queue, &response_packet, portMAX_DELAY);
+            }
+        }
     }
 }
 
@@ -101,6 +162,7 @@ void task_eeprom(void *arg)
  */
 bool task_eeprom_resources_init(SemaphoreHandle_t *spi_semaphore, cyhal_spi_t *spi_obj, cyhal_gpio_t cs_pin)
  {
+    printf("EEPROM resources init OK\r\n");
     if(spi_semaphore == NULL || spi_obj == NULL || cs_pin == NC)
     {
         return false;

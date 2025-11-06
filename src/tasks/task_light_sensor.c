@@ -178,8 +178,8 @@ void task_light_sensor(void *param)
 	{
         // ADD CODE
     }
-	}
 }
+
 
 /**
  * @brief

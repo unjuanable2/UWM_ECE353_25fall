@@ -146,6 +146,11 @@ void task_console_printf(char *str_ptr, ...){
     uint32_t length2 = 0;
     va_list args;
 
+    do{
+        message_buffer = pvPortMalloc(CONSOLE_MAX_MESSAGE_LENGTH);
+        vTaskDelay(pdMS_TO_TICKS(10));
+    } while (message_buffer == NULL);
+
     if (message_buffer){
         va_start(args, str_ptr);
         task_name = pcTaskGetName(xTaskGetCurrentTaskHandle());
