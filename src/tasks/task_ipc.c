@@ -245,8 +245,8 @@ bool task_ipc_init(void){
    rslt = cyhal_uart_init(
         &IPC_Uart_Obj, 
         // 把那两个具体的芯片引脚 (PIN_IPC_TX / PIN_IPC_RX) 复用成 UART 功能
-        PIN_IPC_TX, // defined in ece353-pins.h
-        PIN_IPC_RX, // defined in ece353-pins.h
+        PIN_UART_EXT_TX, // defined in ece353-pins.h
+        PIN_UART_EXT_RX, // defined in ece353-pins.h
         NC, // RTS
         NC, // CTS
         NULL, // clock source, NULL means use default

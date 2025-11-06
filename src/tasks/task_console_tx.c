@@ -1,7 +1,13 @@
 /**
  * @file task_console.c
  * @author Joe Krachey (jkrachey@wisc.edu)
- * @brief 
+ * @brief This file contains the implementation of the console transmit (Tx) gatekeeper task (task_console_tx()),
+ * which is responsible for dequeuing and transmitting messages via UART.
+ * 具体来说：add the characters to a circular buffer that is accessed by the UART interrupt service routine (ISR).
+ * 
+ * Any task that needs to print a message to the console must enqueue the message into a
+ * FreeRTOS queue (QueueHandle_t xQueue_Console_Tx) monitored by this gatekeeper task.
+ *
  * @version 0.1
  * @date 2025-08-15
  * 
@@ -14,17 +20,6 @@
 #include "drivers.h"
 #include "task_console.h"
 #include "cyhal_uart.h"
-
-/**
- * @brief
- * This file contains the implementation of the console transmit (Tx) gatekeeper task (task_console_tx()),
- * which is responsible for dequeuing and transmitting messages via UART.
- * 具体来说：add the characters to a circular buffer that is accessed by the UART interrupt service routine (ISR).
- * 
- * Any task that needs to print a message to the console must enqueue the message into a
- * FreeRTOS queue (QueueHandle_t xQueue_Console_Tx) monitored by this gatekeeper task.
- */
-
 
 /* Global Variables */
 circular_buffer_t *circular_buffer_tx; // allocate space for the circular buffer
@@ -78,8 +73,7 @@ bool task_console_resources_init_tx(void){
  * This task is used to transmit characters to the UART
  * @param param 
  */
-void task_console_tx(void *param)
-{
+void task_console_tx(void *param){
     (void)param; // Unused parameter
     console_buffer_t *tx_msg;
 
@@ -128,6 +122,18 @@ void task_console_tx(void *param)
  *
  * @param str_ptr Pointer to the format string.
  * @param ...     Additional arguments for formatting.
+ * 
+ * Fixed a bug in 11/6: 
+ * When:
+ * having many (10+) calls to task_console_printf() in a single task
+ * Reasons：
+ * Each time you call task_console_printf(), it allocates space from the heap (pvPortMalloc) for the message that is going to be printed to the console.
+ * If enough memory allocations take place before the console UART can transmit the data and then free the memory back to the heap, it is possible that the malloc command fails because the heap has been exhausted.  
+ * The default behavior of FreeRTOS is to halt the system when a call to pvPortMalloc fails. 
+ * Solution:
+ * - The better approach is to configure FreeRTOS to simply return a NULL pointer and let the application decide what to do.
+ *   You can change this behavior by setting configUSE_MALLOC_FAILED_HOOK to 0 in FreeRTOSConfig.h
+ * - Modify how our task_console_printf() handles the situation where the heap has no space left.
  */
 void task_console_printf(char *str_ptr, ...){
     // Allocate a console buffer
@@ -136,21 +142,22 @@ void task_console_printf(char *str_ptr, ...){
         // Handle memory allocation failure
         return;
     }
-    // Allocate the message buffer
+
+    /* Allocate the message buffer
+    If the allocation fails, the task will sleep for 10ms (place the calling task into a blocked state) and try again.
+    */
     char *message_buffer;
-    message_buffer = pvPortMalloc(CONSOLE_MAX_MESSAGE_LENGTH);
+    do{
+        message_buffer = pvPortMalloc(CONSOLE_MAX_MESSAGE_LENGTH);
+        vTaskDelay(pdMS_TO_TICKS(10));
+    } while (message_buffer == NULL);
     // CONSOLE_MAX_MESSAGE_LENGTH: defined in task_console.h
 
     char *task_name;
     uint32_t length1 = 0;
     uint32_t length2 = 0;
     va_list args;
-
-    do{
-        message_buffer = pvPortMalloc(CONSOLE_MAX_MESSAGE_LENGTH);
-        vTaskDelay(pdMS_TO_TICKS(10));
-    } while (message_buffer == NULL);
-
+    
     if (message_buffer){
         va_start(args, str_ptr);
         task_name = pcTaskGetName(xTaskGetCurrentTaskHandle());
