@@ -22,6 +22,7 @@
 
 bool task_imu_resources_init(void *spi_semaphore, cyhal_spi_t *spi_obj, cyhal_gpio_t cs_pin);
 void task_imu(void *arg);
+
 #endif /* ECE353_FREERTOS */
 
 #endif /* __TASK_IMU_H__ */

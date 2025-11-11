@@ -84,19 +84,29 @@
 /***************************************************************************/
 /* I2C                                                                     */
 /***************************************************************************/
+#define PIN_I2C_SDA P0_3
+#define PIN_I2C_SCL P0_2
 
 /***************************************************************************/
 /* SPI                                                                     */
 /***************************************************************************/
-#define PIN_SPI_MOSI     P7_0
-#define PIN_SPI_MISO     P7_1
-#define PIN_SPI_CLK      P7_2
-#define PIN_SPI_IMU_CS   P7_4
+#define PIN_SPI_MOSI        P7_0
+#define PIN_SPI_MISO        P7_1
+#define PIN_SPI_SCLK        P7_2
+
+// SPI - IMU
+#define PIN_SPI_IMU_CS      P7_4
+
+// SPI - EEPROM
+#define PIN_SPI_EEPROM_CS   P7_3
+#define PIN_IO_EEPROM_HOLD	P9_3
+#define PIN_IO_EEPROM_WP	P9_4
 
 /***************************************************************************/
 /* IPC UART                                                                */
 /***************************************************************************/
 #define PIN_UART_EXT_RX P3_0
 #define PIN_UART_EXT_TX P3_1
+
 
 #endif

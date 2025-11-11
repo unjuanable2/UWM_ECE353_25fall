@@ -19,11 +19,12 @@
 #include "drivers.h"
 #include "ece353-pins.h"
 
-/* Macros */
-#define I2C_MASTER_FREQUENCY 100000u
+///////////////////////////////////////* Macros */////////////////////////////////////////
+#define I2C_MASTER_FREQUENCY 100000u // 100kHz
+// Every I2C peripheral can run at 100kHz
+// Some I2C peripherals can run at 400kHz (Fast Mode) or 1MHz (Fast Mode Plus)
 
-/* Public API */
-
+////////////////////////////////////* Public API *//////////////////////////////////////
 /** Initialize the I2C bus to the specified module site
  *
  * @param - None

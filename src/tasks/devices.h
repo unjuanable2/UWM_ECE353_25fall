@@ -16,10 +16,10 @@
 
 typedef enum {
     DEVICE_IMU = 0,
-    DEVICE_TEMPERATURE,
-    DEVICE_LIGHT,
-    DEVICE_IO_EXP,
-    DEVICE_EEPROM,
+    DEVICE_TEMPERATURE, // Temp Sensor
+    DEVICE_LIGHT, // Light Sensor
+    DEVICE_IO_EXP, // IO Expander
+    DEVICE_EEPROM, // SPI - EEPROM
     DEVICE_UNKNOWN
 } device_type_t;
 
@@ -48,7 +48,7 @@ typedef struct {
     device_type_t device;
     device_operation_status_t status;
     union {
-        float temperature;
+        float temperature; // send back a float
         uint16_t light_sensor;
         uint8_t io_expander;
         uint8_t eeprom;

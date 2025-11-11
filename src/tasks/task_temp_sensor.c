@@ -83,11 +83,11 @@ bool system_sensors_get_temp(QueueHandle_t return_queue, float *temperature)
 /**
  * @brief
  * Task used to monitor the reception of command packets sent the temp sensor
+ * (gatekeeper task)
  * @param param
  * Unused
  */
-void task_temp_sensor(void *param)
-{
+void task_temp_sensor(void *param){
 	device_request_msg_t request_packet;
 	device_response_msg_t response_packet;
 	
@@ -122,12 +122,10 @@ void task_temp_sensor(void *param)
 
 /**
  * @brief
- * Initializes software resources related to the operation of
- * the Temp Sensor.  This function expects that the I2C bus had already
- * been initialized prior to the start of FreeRTOS.
+ * Initializes software resources related to the operation of the Temp Sensor. 
+ * This function expects that the I2C bus had already been initialized prior to the start of FreeRTOS.
  */
-bool task_temp_sensor_resources_init(cyhal_i2c_t *i2c_obj, SemaphoreHandle_t *i2c_semaphore)
-{
+bool task_temp_sensor_resources_init(cyhal_i2c_t *i2c_obj, SemaphoreHandle_t *i2c_semaphore){
 	/* Save the I2C object and semaphore */
 	I2C_Obj = i2c_obj;
 	I2C_Semaphore = i2c_semaphore;

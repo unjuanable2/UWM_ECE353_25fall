@@ -24,17 +24,19 @@
 #include <stdlib.h>
 
 
-// LSM6DSMTR register addresses
-#define IMU_REG_CTRL1_XL     0x10  // Accelerometer control
+// LSM6DSMTR register addresses (from datasheet)
+#define IMU_REG_CTRL1_XL     0x10  // Accelerometer control/ configuration
 #define IMU_REG_CTRL2_G      0x11  // Gyroscope control
 #define IMU_REG_OUTX_L_G     0x22  // Gyro output start
+// 0x22 - 0x27: OUTX_L_G, OUTX_H_G, OUTY_L_G, OUTY_H_G, OUTZ_L_G, OUTZ_H_G
+// Gyro X, Y, Z output low and high bytes
 #define IMU_REG_OUTX_L_XL    0x28  // Accel X output low byte
 #define IMU_REG_OUTX_H_XL    0x29  // Accel X output high byte
 #define IMU_REG_OUTY_L_XL    0x2A  // Accel Y output low byte
 #define IMU_REG_OUTY_H_XL    0x2B  // Accel Y output high byte
 #define IMU_REG_OUTZ_L_XL    0x2C  // Accel Z output low byte
 #define IMU_REG_OUTZ_H_XL    0x2D  // Accel Z output high byte
-#define IMU_REG_WHO_AM_I     0x0F  // Device ID
+#define IMU_REG_WHO_AM_I     0x0F  // Device ID: address: 0000_1111, default value: 0110_1010 (0x6A)
 #define IMU_REG_CTRL3_C      0x12  // Control register 3
 
 // Configuration values
