@@ -48,17 +48,17 @@ void task_system_control(void *arg);
  * @return true 
  * @return false 
  */
-bool task_system_control_resources_init(void)
-{
+bool task_system_control_resources_init(void){
     /* Create a Queue for the temp sensor task */
     Queue_Light_Sensor_Responses = xQueueCreate(1, sizeof(device_response_msg_t));
 
     /* Create the I2C Semaphore */
     I2C_Semaphore = xSemaphoreCreateMutex();
-    if (I2C_Semaphore == NULL)
-    {
+    if (I2C_Semaphore == NULL){
         return false;
     }
+    /* Need to give the semaphore so that the first task that attempts to take the semaphore is successful */
+    xSemaphoreGive(I2C_Semaphore);
 
     /* Create the System Control Task */
     if (xTaskCreate(
@@ -75,27 +75,25 @@ bool task_system_control_resources_init(void)
     return true;
 }   
 
-void task_system_control(void *arg)
-{
+void task_system_control(void *arg){
     (void)arg; // Unused parameter
     bool return_status = false;
     uint16_t ambient_light = 0;
-    
-    task_console_printf("Starting System Control Task\r\n");
 
-    while(1)
-    {
+    printf("Starting System Control Task\r\n");
+    //task_console_printf("Starting System Control Task\r\n");
+
+    while(1){
         vTaskDelay(pdMS_TO_TICKS(500));
 
         // Read from the light sensor
         return_status = system_sensors_get_light(Queue_Light_Sensor_Responses, &ambient_light);
-        if(return_status)
-        {
-            task_console_printf("Ambient Light: %d\n\r", ambient_light);
-        }
-        else
-        {
-            task_console_printf("Ambient Light Read Failed!\r\n");
+        if(return_status){
+            //task_console_printf("Ambient Light: %d\n\r", ambient_light);
+            printf("Ambient Light: %d\n\r", ambient_light);
+        } else {
+            //task_console_printf("Ambient Light Read Failed!\r\n");
+            printf("Ambient Light Read Failed!\r\n");
         }   
     }
 }
@@ -132,28 +130,27 @@ void app_init_hw(void)
  * @brief
  * This function implements the behavioral requirements for the ICE
  */
-void app_main(void)
-{
-    if(!task_system_control_resources_init())
-    {
-        printf("System Control Task initialization failed!\n\r");
-        for(int i = 0; i < 10000; i++);
-        CY_ASSERT(0);
-    }
-
-    if(!task_console_init())
-    {
+void app_main(void){
+    if(!task_console_init()){
         printf("Console initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }
 
-    if(!task_light_sensor_resources_init(I2C_Obj, &I2C_Semaphore))
-    {
+    if(!task_light_sensor_resources_init(I2C_Obj, &I2C_Semaphore)){
         printf("Light Sensor Task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }   
+
+    if(!task_system_control_resources_init()){
+        printf("System Control Task initialization failed!\n\r");
+        for(int i = 0; i < 10000; i++);
+        CY_ASSERT(0);
+    }
+
+    //printf("All Tasks Initialized\r\n");
+    //task_console_printf("All Tasks Initialized\r\n");
 
     /* Start the scheduler*/
     vTaskStartScheduler();

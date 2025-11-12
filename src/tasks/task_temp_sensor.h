@@ -17,15 +17,19 @@
 #include "drivers.h"
 #include "devices.h"
 
-#define LM75_SUBORDINATE_ADDR 0x00
+#define LM75_SUBORDINATE_ADDR 0x4f
+// 7bit:100_1111
+
 // Temperature Register
 // pointer address: 0x0000_0000 = 0x00
 // value: 
 // - [15:7]: Temperature Data, 2's complement word with an LSB of 0.5°C
 // - [6:0]: undefined value
 #define LM75_TEMP_REG 0x00
+
 // PRODID/Product ID Register：
 // pointer address： 0x0000_0111 = 0x07
+#define LM75_PRODID_ID_REG 0x07
 // value: 0x1010_0001 = 0xA1
 #define LM75_PRODUCT_ID 0xA1
 

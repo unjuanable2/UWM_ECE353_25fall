@@ -50,7 +50,7 @@
 //#define EX06         /* Example Code FreeRTOS Tasks */
 //#define EX08         /* Example Code FreeRTOS LCD Gatekeeper */
 //#define EX12         /* Example Code FreeRTOS IMU */
-#define EX13         /* Example Code FreeRTOS Temp Sensor */
+//#define EX13         /* Example Code FreeRTOS Temp Sensor */
 
 //#define ICE01       /* In-Class Exercise -- Memory Mapped IO - GPIO */
 //#define ICE02       /* In-Class Exercise -- LCD 8080 Driver */
@@ -63,7 +63,7 @@
 //#define ICE10       /* In-Class Exercise -- FreeRTOS UART Tx IRQ + Buffering */
 //#define ICE11       /* In-Class Exercise -- FreeRTOS IPC UART Rx/Tx + Buffering */
 //#define ICE12       /* ECE353: ICE 12 -- FreeRTOS EEPROM */
-//#define ICE13       /* ECE353: ICE 13 -- FreeRTOS Ambient Light Sensor */
+#define ICE13       /* ECE353: ICE 13 -- FreeRTOS Ambient Light Sensor */
 //#define ICE14       
 
 //#define HW01

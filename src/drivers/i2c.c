@@ -12,8 +12,7 @@
 
 ////////////////////////////////////* Global Variables *//////////////////////////////////////
 // Define the pointer to the I2C monarch object handle
-// - only one I2C monarch for this project
-// - only visible within this file
+// only visible within this file
 static cyhal_i2c_t * i2c_monarch_obj;
 // Every other task in the system will use this I2C monarch object to access the I2C bus
 

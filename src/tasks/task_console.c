@@ -61,12 +61,12 @@ void console_event_handler(void *handler_arg, cyhal_uart_event_t event){
 
             // Send a task notification to the console task, move TaskHandle_Console_Rx from Blocked state to Ready state
             vTaskNotifyGiveFromISR(TaskHandle_Console_Rx, &xHigherPriorityTaskWoken);
-            // TaskHandle_Console_Rx：想要唤醒的任务的句柄，在任务创建时用 xTaskCreate() 返回的
-            // 如果被唤醒的任务（TaskHandle_Console_Rx 任务）优先级比当前正在运行的任务高，FreeRTOS 会把 xHigherPriorityTaskWoken 设为 pdTRUE
+            // TaskHandle_Console_Rx：the handle of the task to be woken up, returned by xTaskCreate() when the task was created
+            // If the woken task (TaskHandle_Console_Rx) has a higher priority than the currently running task, FreeRTOS will set xHigherPriorityTaskWoken to pdTRUE
             portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
-            // 如果 xHigherPriorityTaskWoken == pdTRUE，说明 ISR 里唤醒了一个比当前任务更高优先级的任务，
-            // 会触发一次 上下文切换，在 ISR 退出时直接切换到那个高优先级任务。
-            // 如果是 pdFALSE，就什么也不做，继续原任务
+            // If xHigherPriorityTaskWoken == pdTRUE, it means that an ISR has woken up a higher priority task,
+            // which will trigger a context switch and switch to that higher priority task when the ISR exits.
+            // If it is pdFALSE, do nothing and continue with the current task
         }
         // Otherwise, add the character to the buffer and increment the index
         else {

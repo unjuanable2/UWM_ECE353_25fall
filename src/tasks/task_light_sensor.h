@@ -18,8 +18,11 @@
 #include "drivers.h"
 #include "devices.h"
 
-#define LTR_SUBORDINATE_ADDR   0x00
+// LTR-559ALS Light Sensor I2C Address
+#define LTR_SUBORDINATE_ADDR   0x29
+// 7bit:0101001 = 0x29
 
+// LTR-559ALS Register Addresses
 #define LTR_REG_CONTR           0x80
 #define LTR_REG_MEAS_RATE       0x85
 #define LTR_REG_PART_ID         0x86
