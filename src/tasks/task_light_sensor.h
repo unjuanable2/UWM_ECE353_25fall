@@ -42,7 +42,7 @@
 extern QueueHandle_t Queue_Light_Sensor_Requests;
 
 bool system_sensors_get_light(QueueHandle_t return_queue, uint16_t *ambient_light);
-bool task_light_sensor_resources_init(cyhal_i2c_t *i2c_obj, SemaphoreHandle_t *i2c_semaphore);
+bool task_light_sensor_resources_init(SemaphoreHandle_t *i2c_semaphore, cyhal_i2c_t *i2c_obj);
 void task_light_sensor(void *arg);
 
 #endif

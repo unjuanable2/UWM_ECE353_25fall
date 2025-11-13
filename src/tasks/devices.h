@@ -15,10 +15,10 @@
 #if defined(ECE353_FREERTOS)
 
 typedef enum {
-    DEVICE_IMU = 0,
-    DEVICE_TEMPERATURE, // Temp Sensor
-    DEVICE_LIGHT, // Light Sensor
-    DEVICE_IO_EXP, // IO Expander
+    DEVICE_IMU = 0, // SPI - IMU
+    DEVICE_TEMPERATURE, // I2C - Temp Sensor
+    DEVICE_LIGHT, // I2C - Light Sensor
+    DEVICE_IO_EXP, // I2C - IO Expander
     DEVICE_EEPROM, // SPI - EEPROM
     DEVICE_UNKNOWN
 } device_type_t;

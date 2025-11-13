@@ -20,6 +20,7 @@
 #include "task_temp_sensor.h"
 #include "task_eeprom.h"
 #include "task_imu.h"
+#include "leds.h"
 
 char APP_DESCRIPTION[] = "ECE353: HW05 - FreeRTOS CLI";
 
@@ -36,7 +37,7 @@ cyhal_spi_t *SPI_Obj = NULL;
 SemaphoreHandle_t Semaphore_I2C = NULL;
 SemaphoreHandle_t Semaphore_SPI = NULL;
 
-QueueHandle_t Queue_System_Control_Responses = NULL;
+QueueHandle_t Queue_System_Control_Responses = NULL; // not used
 
 /*****************************************************************************/
 /* Function Declarations                                                     */
@@ -53,31 +54,27 @@ void task_system_control(void *arg);
  * @return true 
  * @return false 
  */
-bool task_system_control_resources_init(void)
-{
+bool task_system_control_resources_init(void){
     /* Create the I2C Semaphore */
     Semaphore_I2C = xSemaphoreCreateMutex();
-    if (Semaphore_I2C == NULL)
-    {
+    if (Semaphore_I2C == NULL){
         return false;
     }
 
     /* Create the SPI Semaphore */
     Semaphore_SPI = xSemaphoreCreateMutex();
-    if (Semaphore_SPI == NULL)
-    {
+    if (Semaphore_SPI == NULL){
         return false;
     }
 
-
     /* Create the System Control Task */
     if (xTaskCreate(
-            task_system_control,
-            "System Control Task",
-            configMINIMAL_STACK_SIZE*5,
-            NULL,
-            tskIDLE_PRIORITY + 1,
-            NULL) != pdPASS)
+        task_system_control,
+        "System Control Task",
+        configMINIMAL_STACK_SIZE*5,
+        NULL,
+        tskIDLE_PRIORITY + 1,
+        NULL) != pdPASS)
     {
         return false;
     }
@@ -90,19 +87,17 @@ bool task_system_control_resources_init(void)
  * This function implements the behavioral requirements for the ICE 
  * @param arg 
  */
-void task_system_control(void *arg)
-{
+void task_system_control(void *arg){
     (void)arg; // Unused parameter
     task_console_printf("Starting System Control Task\r\n");
 
     /* Configure the IO Expander*/
-    system_sensors_io_expander_write(NULL, IOXP_ADDR_CONFIG, 0x80); //Set P7 as input, all others as outputs
+    system_sensors_io_expander_write(NULL, IOXP_ADDR_CONFIG, 0x80); // Set P7 as input, all others as outputs
     
     /* Set the initial state of the LEDs*/
-    system_sensors_io_expander_write(NULL, IOXP_ADDR_OUTPUT_PORT, 0x01); //Turn on LED0
+    system_sensors_io_expander_write(NULL, IOXP_ADDR_OUTPUT_PORT, 0x01); // Turn on LED0
 
-    while(1)
-    {
+    while(1){
         vTaskDelay(pdMS_TO_TICKS(500));
     }
 }
@@ -132,7 +127,7 @@ void app_init_hw(void)
     }
 
     /* Initialize the spi interface */
-    SPI_Obj = spi_init(PIN_SPI_MOSI, PIN_SPI_MISO, PIN_SPI_CLK);
+    SPI_Obj = spi_init(PIN_SPI_MOSI, PIN_SPI_MISO, PIN_SPI_SCLK);
     if (SPI_Obj == NULL)
     {
         printf("SPI initialization failed!\n\r");
@@ -141,10 +136,11 @@ void app_init_hw(void)
     }
 
     /* Configure the chip select pins for the EEPROM and IMU*/
-    cyhal_gpio_init(PIN_EEPROM_CS_N, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, true);
-    cyhal_gpio_init(PIN_IMU_CS_N, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, true);
+    cyhal_gpio_init(PIN_SPI_EEPROM_CS, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, true);
+    cyhal_gpio_init(PIN_SPI_IMU_CS, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, true);
 
-
+    /* Initialize the LED */
+    leds_init_gpio();
 }
 /*****************************************************************************/
 /* Application Code                                                          */
@@ -153,50 +149,42 @@ void app_init_hw(void)
  * @brief
  * This function implements the behavioral requirements for the ICE
  */
-void app_main(void)
-{
-
-    if(!task_system_control_resources_init())
-    {
+void app_main(void){
+    if(!task_system_control_resources_init()){
         printf("System Control Task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }
 
-    if(!task_console_init())
-    {
+    if(!task_console_init()){
         printf("Console initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }
 
-    if(!task_io_expander_resources_init(&Semaphore_I2C, I2C_Obj))
-    {
+    if(!task_imu_resources_init(&Semaphore_SPI, SPI_Obj, PIN_SPI_IMU_CS)){
+        printf("IMU Task initialization failed!\n\r");
+        for(int i = 0; i < 10000; i++);
+        CY_ASSERT(0);
+    }   
+
+    if(!task_io_expander_resources_init(&Semaphore_I2C, I2C_Obj)){
         printf("IO Expander Task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }
 
-    if(!task_light_sensor_resources_init(&Semaphore_I2C, I2C_Obj))
-    {
+    if(!task_light_sensor_resources_init(&Semaphore_I2C, I2C_Obj)){
         printf("Light Sensor Task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }
 
-    if(!task_eeprom_resources_init(&Semaphore_SPI, SPI_Obj, PIN_EEPROM_CS_N))
-    {
+    if(!task_eeprom_resources_init(&Semaphore_SPI, SPI_Obj, PIN_SPI_EEPROM_CS)){
         printf("EEPROM Task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }
-
-    if(!task_imu_resources_init(&Semaphore_SPI, SPI_Obj, PIN_IMU_CS_N))
-    {
-        printf("IMU Task initialization failed!\n\r");
-        for(int i = 0; i < 10000; i++);
-        CY_ASSERT(0);
-    }   
 
     /* Start the scheduler*/
     vTaskStartScheduler();

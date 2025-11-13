@@ -64,12 +64,12 @@
 //#define ICE11       /* In-Class Exercise -- FreeRTOS IPC UART Rx/Tx + Buffering */
 //#define ICE12       /* ECE353: ICE 12 -- FreeRTOS EEPROM */
 //#define ICE13       /* ECE353: ICE 13 -- FreeRTOS Ambient Light Sensor */
-#define ICE14       
+#define ICE14       /* ECE353: ICE 14 - FreeRTOS IO Expander */
 
 //#define HW01
 //#define HW02
-//#define HW03
-//#define HW05
+//#define HW03  
+//#define HW05        /* ECE353: HW 05 - FreeRTOS CLI */
 
 extern char NAME[];
 extern char APP_DESCRIPTION[];

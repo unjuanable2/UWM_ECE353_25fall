@@ -294,7 +294,7 @@ void task_light_sensor(void *param) {
  * This function expects that the I2C bus had already
  * been initialized prior to the start of FreeRTOS.
  */
-bool task_light_sensor_resources_init(cyhal_i2c_t *i2c_obj, SemaphoreHandle_t *i2c_semaphore){
+bool task_light_sensor_resources_init(SemaphoreHandle_t *i2c_semaphore, cyhal_i2c_t *i2c_obj){
     /* Save the I2C object and semaphore */
 	I2C_Obj = i2c_obj;
 	I2C_Semaphore = i2c_semaphore;

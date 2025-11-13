@@ -38,6 +38,7 @@ extern console_buffer_t console_buffer2;
 extern console_buffer_t *produce_console_buffer; 
 extern console_buffer_t *consume_console_buffer;
 extern TaskHandle_t TaskHandle_Console_Rx; // allocate a task handle
+extern QueueHandle_t Queue_Console_Rx_Responses;
 
 // Global variable for transmitting data
 // defined in task_console_tx.c

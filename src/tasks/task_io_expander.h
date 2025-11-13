@@ -34,7 +34,7 @@ bool system_sensors_io_expander_read(QueueHandle_t return_queue, uint8_t address
 
 // void task_io_expander(void *param);
 /* Function used to initialize resources for the IO Expander task */
-bool task_io_expander_resources_init(cyhal_i2c_t *i2c_obj, SemaphoreHandle_t *i2c_semaphore);
+bool task_io_expander_resources_init(SemaphoreHandle_t *i2c_semaphore, cyhal_i2c_t *i2c_obj);
 
 #endif
 

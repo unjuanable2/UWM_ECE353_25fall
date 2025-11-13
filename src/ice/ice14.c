@@ -177,8 +177,7 @@ void app_main(void){
     vTaskStartScheduler();
 
     /* Will never reach this loop once the scheduler starts */
-    while (1)
-    {
+    while (1) {
     }
 }
 

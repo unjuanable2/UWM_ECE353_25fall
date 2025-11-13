@@ -40,6 +40,7 @@ console_buffer_t console_buffer2;
 console_buffer_t *produce_console_buffer; 
 console_buffer_t *consume_console_buffer;
 TaskHandle_t TaskHandle_Console_Rx; // allocate a task handle
+QueueHandle_t Queue_Console_Rx_Responses; 
 
 /**
  * @brief
@@ -59,7 +60,7 @@ void task_console_rx(void *param){
         // pdTRUE: Clear the notification value to 0 upon exit
         // portMAX_DELAY: Wait indefinitely for a notification to be received
 
-        // Process the data pointed by console buffer pointer
+        // Process the data pointed by console buffer pointer/ Handle the received command
         if (strcmp(consume_console_buffer->data, "RED_ON") == 0){
             // If "RED_ON", turn on the red LED
             //printf("Turning on RED LED\n\r");
@@ -68,6 +69,17 @@ void task_console_rx(void *param){
             // If "RED_OFF", turn off the red LED
             //printf("Turning off RED LED\n\r");
             leds_set_state(LED_RED, OFF);
+        } else if (strcmp(consume_console_buffer->data, "IMU") == 0){ // Request to read IMU (Accelerometer) data
+            uint16_t imu_data[3];
+            if(system_imu_get_data(Queue_Console_Rx_Responses, imu_data) == false){
+                // defined in task_imu.c
+                task_console_printf("ERROR: Could not get IMU data.\r\n");
+            } else {// Print the accelerometer data to the console
+                task_console_printf("IMU Data: %d, Y: %d, Z: %d\r\n", imu_data[0], imu_data[1], imu_data[2]);
+            }
+        } else {
+            // Invalid command received
+            task_console_printf("Invalid command: %s\n\r", consume_console_buffer->data);
         }
 
         // All other commands are ignored.
@@ -82,6 +94,12 @@ void task_console_rx(void *param){
  */
 bool task_console_resources_init_rx(void){
     BaseType_t rslt;
+
+    // Create the console Rx response queue
+    Queue_Console_Rx_Responses = xQueueCreate(1, sizeof(uint16_t) * 3);
+    if (Queue_Console_Rx_Responses == NULL) {
+        return false;
+    }
 
     // Initialize the pointers to produce and consume buffers
     produce_console_buffer = &console_buffer1;
