@@ -80,8 +80,8 @@ void task_system_control(void *arg){
     bool return_status = false;
     uint16_t ambient_light = 0;
 
-    printf("Starting System Control Task\r\n");
-    //task_console_printf("Starting System Control Task\r\n");
+    //printf("Starting System Control Task\r\n");
+    task_console_printf("Starting System Control Task\r\n");
 
     while(1){
         vTaskDelay(pdMS_TO_TICKS(500));
@@ -89,11 +89,11 @@ void task_system_control(void *arg){
         // Read from the light sensor
         return_status = system_sensors_get_light(Queue_Light_Sensor_Responses, &ambient_light);
         if(return_status){
-            //task_console_printf("Ambient Light: %d\n\r", ambient_light);
-            printf("Ambient Light: %d\n\r", ambient_light);
+            task_console_printf("Ambient Light: %d\n\r", ambient_light);
+            //printf("Ambient Light: %d\n\r", ambient_light);
         } else {
-            //task_console_printf("Ambient Light Read Failed!\r\n");
-            printf("Ambient Light Read Failed!\r\n");
+            task_console_printf("Ambient Light Read Failed!\r\n");
+            //printf("Ambient Light Read Failed!\r\n");
         }   
     }
 }

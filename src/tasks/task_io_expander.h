@@ -13,13 +13,18 @@
 #if defined (ECE353_FREERTOS)
 #include "drivers.h"
 
-#define TCA9534_SUBORDINATE_ADDR        0x00
-#define IOXP_ADDR_INPUT_PORT            0x00
-#define IOXP_ADDR_OUTPUT_PORT           0x01
-#define IOXP_ADDR_POLARITY              0x02
-#define IOXP_ADDR_CONFIG                0x03
-#define IOXP_ADDR_INVALID               0xFF
+#define TCA9534_SUBORDINATE_ADDR        0x20
+// 0100000=0x20
 
+#define IOXP_ADDR_INPUT_PORT            0x00
+// 00000000
+#define IOXP_ADDR_OUTPUT_PORT           0x01
+// 00000001
+#define IOXP_ADDR_POLARITY              0x02
+// 00000010
+#define IOXP_ADDR_CONFIG                0x03
+// 00000011
+#define IOXP_ADDR_INVALID               0xFF
 
 extern QueueHandle_t Queue_IO_Expander_Requests;
 
@@ -27,6 +32,7 @@ extern QueueHandle_t Queue_IO_Expander_Requests;
 bool system_sensors_io_expander_write(QueueHandle_t return_queue, uint8_t address, uint8_t value);
 bool system_sensors_io_expander_read(QueueHandle_t return_queue, uint8_t address, uint8_t *value);
 
+// void task_io_expander(void *param);
 /* Function used to initialize resources for the IO Expander task */
 bool task_io_expander_resources_init(cyhal_i2c_t *i2c_obj, SemaphoreHandle_t *i2c_semaphore);
 

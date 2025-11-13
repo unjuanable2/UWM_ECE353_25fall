@@ -48,14 +48,14 @@ static void ltr_light_sensor_start(void){
     rslt = i2c_write_u8(I2C_Obj, LTR_SUBORDINATE_ADDR, LTR_REG_CONTR, LTR_REG_CONTR_SW_RESET);
     cyhal_system_delay_ms(100);   // Wait 100ms
     if(rslt != CY_RSLT_SUCCESS){
-        printf("Light Sensor Reset Failed!\r\n");
+        task_console_printf("Light Sensor Reset Failed!\r\n");
         return;
     }
     // Start the ALS Mode to Active
     rslt = i2c_write_u8(I2C_Obj, LTR_SUBORDINATE_ADDR, LTR_REG_CONTR, LTR_REG_CONTR_ALS_MODE);
     cyhal_system_delay_ms(10);   // Wait 10ms
     if(rslt != CY_RSLT_SUCCESS){
-        printf("Light Sensor Start Failed!\r\n");
+        task_console_printf("Light Sensor Start Failed!\r\n");
         return;
     }
 }
@@ -129,11 +129,11 @@ static uint16_t ltr_light_sensor_get_ch0(void){
     uint16_t value = 0;
     cy_rslt_t rslt;
 
-    rslt = i2c_read_u8(I2C_Obj, LTR_SUBORDINATE_ADDR, LTR_REG_ALS_DATA_CH0_1, &msbyte);
+    rslt = i2c_read_u8(I2C_Obj, LTR_SUBORDINATE_ADDR, LTR_REG_ALS_DATA_CH0_0, &lsbyte);
     if(rslt != CY_RSLT_SUCCESS){
         return 0;
     }
-    rslt = i2c_read_u8(I2C_Obj, LTR_SUBORDINATE_ADDR, LTR_REG_ALS_DATA_CH0_0, &lsbyte);
+    rslt = i2c_read_u8(I2C_Obj, LTR_SUBORDINATE_ADDR, LTR_REG_ALS_DATA_CH0_1, &msbyte);
     if(rslt != CY_RSLT_SUCCESS){
         return 0;
     }
@@ -167,7 +167,7 @@ static uint16_t ltr_light_sensor_get_ch1(void){
  */
 static void ltr_light_sensor_get_readings(uint16_t *ch1, uint16_t *ch0){
     uint8_t status = 0;
-
+    
     status = ltr_light_sensor_status();
     while((status & LTR_REG_STATUS_NEW_DATA) != LTR_REG_STATUS_NEW_DATA){
         // Wait
@@ -207,7 +207,7 @@ bool system_sensors_get_light(QueueHandle_t return_queue, uint16_t *ambient_ligh
         //task_console_printf("Light Sensor Response Received\r\n");
         //printf("Light Sensor Response Received\r\n");
     } else {
-        //task_console_printf("Light Sensor Response Timed Out!\r\n");
+        task_console_printf("Light Sensor Response Timed Out!\r\n");
         //printf("Light Sensor Response Timed Out!\r\n");
         return false;
     }
@@ -232,22 +232,22 @@ void task_light_sensor(void *param) {
     uint16_t ch0 = 0;
     uint16_t ch1 = 0;
 
-	//task_console_printf("Starting Light Sensor Task\r\n");
-    printf("Starting Light Sensor Task\r\n");
+	task_console_printf("Starting Light Sensor Task\r\n");
+    //printf("Starting Light Sensor Task\r\n");
 
     // Take the semaphore to configure the light sensor
     xSemaphoreTake(*I2C_Semaphore, portMAX_DELAY);
     // Verify that the light sensor is connected by reading the manufacturer ID
 	uint8_t manufac_id = ltr_light_sensor_manufac_id(); // defined in task_light_sensor.c
     if(manufac_id != 0x05){
-        //task_console_printf("Light Sensor Manufacturer ID Invalid: 0x%02X\r\n", manufac_id);
-        printf("Light Sensor Manufacturer ID Invalid: 0x%02X\r\n", manufac_id);
+        task_console_printf("Light Sensor Manufacturer ID Invalid: 0x%02X\r\n", manufac_id);
+        //printf("Light Sensor Manufacturer ID Invalid: 0x%02X\r\n", manufac_id);
         vTaskDelay(pdMS_TO_TICKS(1000));
 		// Give UART console some time to print the message
 		CY_ASSERT(0);
     } else {
-        //task_console_printf("Light Sensor Manufacturer ID Valid: 0x%02X\r\n", manufac_id);
-        printf("Light Sensor Manufacturer ID Valid: 0x%02X\r\n", manufac_id);
+        task_console_printf("Light Sensor Manufacturer ID Valid: 0x%02X\r\n", manufac_id);
+        //printf("Light Sensor Manufacturer ID Valid: 0x%02X\r\n", manufac_id);
     }
     // release the semaphore after accessing the bus
     xSemaphoreGive(*I2C_Semaphore);
@@ -256,17 +256,17 @@ void task_light_sensor(void *param) {
 	xSemaphoreTake(*I2C_Semaphore, portMAX_DELAY);
     // Reset and start the light sensor
 	ltr_light_sensor_start();
-    i2c_write_u8(I2C_Obj, LTR_SUBORDINATE_ADDR, LTR_REG_MEAS_RATE, 0x01); // Set measurement rate to 100ms
+    //i2c_write_u8(I2C_Obj, LTR_SUBORDINATE_ADDR, LTR_REG_MEAS_RATE, 0x01); // Set measurement rate to 100ms
 	// release the semaphore after accessing the bus
 	xSemaphoreGive(*I2C_Semaphore);
 
 	while (1) {
         // Wait for a message
         if(xQueueReceive(Queue_Light_Sensor_Requests, &request_packet, portMAX_DELAY) == pdTRUE){
-            //task_console_printf("Light Sensor Task: Request Received\r\n");
+            //task_console_printf("Light Sensor Request Received\r\n");
             //printf("Light Sensor Task: Request Received\r\n");
         } else {
-            //task_console_printf("Light Sensor Task: Request Receive Failed!\r\n");
+            task_console_printf("Light Sensor Request Receive Failed!\r\n");
             //printf("Light Sensor Task: Request Receive Failed!\r\n");
             continue;
         }
