@@ -16,15 +16,14 @@
 #if defined(ECE353_FREERTOS)
 #include "cyhal_spi.h"
 #include "imu.h"
-#include "cy_result.h"
-#include "drivers.h"
+#include "devices.h"
 
 #define TASK_IMU_PRIORITY        (tskIDLE_PRIORITY + 2)
 #define TASK_IMU_STACK_SIZE      (1024)
 
 bool task_imu_resources_init(void *spi_semaphore, cyhal_spi_t *spi_obj, cyhal_gpio_t cs_pin);
 void task_imu(void *arg);
-bool system_imu_get_data(QueueHandle_t return_queue, uint16_t *imu_data);
+bool system_imu_read_data(QueueHandle_t return_queue, uint8_t *accel_data);
 
 #endif /* ECE353_FREERTOS */
 

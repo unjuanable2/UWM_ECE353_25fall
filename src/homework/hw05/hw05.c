@@ -67,6 +67,12 @@ bool task_system_control_resources_init(void){
         return false;
     }
 
+    /* Create the IO Expander Response Queue */
+    Queue_System_Control_Responses = xQueueCreate(1, sizeof(device_response_msg_t));
+    if (Queue_System_Control_Responses == NULL){
+        return false;
+    }
+
     /* Create the System Control Task */
     if (xTaskCreate(
         task_system_control,
@@ -92,10 +98,9 @@ void task_system_control(void *arg){
     task_console_printf("Starting System Control Task\r\n");
 
     /* Configure the IO Expander*/
-    system_sensors_io_expander_write(NULL, IOXP_ADDR_CONFIG, 0x80); // Set P7 as input, all others as outputs
-    
+    system_sensors_io_expander_write(NULL, IOXP_ADDR_CONFIG, 0x80); //Set P7 as input, all others as outputs
     /* Set the initial state of the LEDs*/
-    system_sensors_io_expander_write(NULL, IOXP_ADDR_OUTPUT_PORT, 0x01); // Turn on LED0
+    system_sensors_io_expander_write(NULL, IOXP_ADDR_OUTPUT_PORT, 0x01); //Turn on LED0
 
     while(1){
         vTaskDelay(pdMS_TO_TICKS(500));
@@ -116,6 +121,8 @@ void app_init_hw(void)
     printf("* Time: %s\n\r", __TIME__);
     printf("* Name:%s\n\r", NAME);
     printf("**************************************************\n\r");
+
+    cy_rslt_t rslt;
 
     /* Initialize the i2c interface */
     I2C_Obj = i2c_init(PIN_I2C_SDA, PIN_I2C_SCL);
@@ -139,8 +146,13 @@ void app_init_hw(void)
     cyhal_gpio_init(PIN_SPI_EEPROM_CS, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, true);
     cyhal_gpio_init(PIN_SPI_IMU_CS, CYHAL_GPIO_DIR_OUTPUT, CYHAL_GPIO_DRIVE_STRONG, true);
 
-    /* Initialize the LED */
-    leds_init_gpio();
+    // Initialize LEDs (For debugging task_console_rx)
+    rslt = leds_init_gpio();
+    if (rslt != CY_RSLT_SUCCESS){
+        printf("Error: leds_init_gpio failed\r\n");
+        for(int i = 0; i < 10000; i++);
+        CY_ASSERT(0);
+    }
 }
 /*****************************************************************************/
 /* Application Code                                                          */
@@ -166,10 +178,10 @@ void app_main(void){
         printf("IMU Task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
-    }   
+    }
 
-    if(!task_io_expander_resources_init(&Semaphore_I2C, I2C_Obj)){
-        printf("IO Expander Task initialization failed!\n\r");
+    if(!task_eeprom_resources_init(&Semaphore_SPI, SPI_Obj, PIN_SPI_EEPROM_CS)){
+        printf("EEPROM Task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }
@@ -180,8 +192,8 @@ void app_main(void){
         CY_ASSERT(0);
     }
 
-    if(!task_eeprom_resources_init(&Semaphore_SPI, SPI_Obj, PIN_SPI_EEPROM_CS)){
-        printf("EEPROM Task initialization failed!\n\r");
+    if(!task_io_expander_resources_init(&Semaphore_I2C, I2C_Obj)){
+        printf("IO Expander Task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }

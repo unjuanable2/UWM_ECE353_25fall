@@ -14,7 +14,9 @@
 #include "drivers.h"
 #include "task_console.h"
 #include "cyhal_uart.h"
-
+// Added for Homework 05
+#include "devices.h"
+#include "task_imu.h"
 /**
  * @brief
  * This file contains the implementation of the console receive (Rx) task.
@@ -42,6 +44,12 @@ console_buffer_t *consume_console_buffer;
 TaskHandle_t TaskHandle_Console_Rx; // allocate a task handle
 QueueHandle_t Queue_Console_Rx_Responses; 
 
+// return queues (Added for Homework 05)
+QueueHandle_t Queue_IMU_Response = NULL;
+QueueHandle_t Queue_EEPROM_Response = NULL;
+QueueHandle_t Queue_LIGHT_SENSOR_Response = NULL;
+QueueHandle_t Queue_IO_Expander_Response = NULL;
+
 /**
  * @brief
  * This function is the bottom half task for receiving console input.
@@ -60,25 +68,116 @@ void task_console_rx(void *param){
         // pdTRUE: Clear the notification value to 0 upon exit
         // portMAX_DELAY: Wait indefinitely for a notification to be received
 
-        // Process the data pointed by console buffer pointer/ Handle the received command
-        if (strcmp(consume_console_buffer->data, "RED_ON") == 0){
-            // If "RED_ON", turn on the red LED
-            //printf("Turning on RED LED\n\r");
-            leds_set_state(LED_RED, ON);
-        } else if (strcmp(consume_console_buffer->data, "RED_OFF") == 0){
-            // If "RED_OFF", turn off the red LED
-            //printf("Turning off RED LED\n\r");
-            leds_set_state(LED_RED, OFF);
-        } else if (strcmp(consume_console_buffer->data, "IMU") == 0){ // Request to read IMU (Accelerometer) data
-            uint16_t imu_data[3];
-            if(system_imu_get_data(Queue_Console_Rx_Responses, imu_data) == false){
-                // defined in task_imu.c
-                task_console_printf("ERROR: Could not get IMU data.\r\n");
-            } else {// Print the accelerometer data to the console
-                task_console_printf("IMU Data: %d, Y: %d, Z: %d\r\n", imu_data[0], imu_data[1], imu_data[2]);
+        char *buf = consume_console_buffer->data;
+        char *buf_token1 = strtok(buf, " "); // Tokenize the input string using space as the delimiter
+
+        // Process the data pointed by console buffer pointer
+        if (strcasecmp(buf_token1, "LED_RED_ON") == 0){
+            leds_set_state(LED_RED, ON); // defined in leds.h/c
+        } else if (strcasecmp(buf_token1, "LED_RED_OFF") == 0){
+            leds_set_state(LED_RED, OFF); // defined in leds.h/c
+        } 
+        // (Added for Homework 05)
+        ///////////////////////////////////////////////////////////////////////////////////////////////////
+        // IMU command to read accelerometer data
+        ///////////////////////////////////////////////////////////////////////////////////////////////////
+        else if (strcasecmp(buf_token1, "IMU") == 0){ // strcasecmp: case-insensitive string comparison
+            uint16_t accel_data[3];
+            if(system_imu_read_data(Queue_IMU_Response, (uint8_t *)accel_data)){
+                task_console_printf("IMU Data X: %d, Y: %d, Z: %d\r\n", accel_data[0], accel_data[1], accel_data[2]);
+            } else {
+                task_console_printf("Failed to read IMU data.\r\n");
             }
-        } else {
-            // Invalid command received
+        } 
+        ///////////////////////////////////////////////////////////////////////////////////////////////////
+        // EEPROM command to read/write data
+        ///////////////////////////////////////////////////////////////////////////////////////////////////
+        else if (strcasecmp(buf_token1, "EEPROM") == 0){ // strcasecmp: case-insensitive string comparison
+            // buf_token2 is R/r or W/w
+            char *buf_token2 = strtok(NULL, " \t\r\n"); 
+            // buf_token3 is ADDR
+            char *buf_token3 = strtok(NULL, " \t\r\n"); 
+            if (buf_token2 == NULL || buf_token3 == NULL){
+                task_console_printf("Invalid EEPROM command format.\r\n");
+                continue;
+            }
+            uint16_t addr = (uint16_t)strtoul(buf_token3, NULL, 16);
+            
+            if (strcasecmp(buf_token2, "R") == 0) { // read command
+                uint8_t eeprom_read_data;
+                if (system_sensors_eeprom_read(Queue_EEPROM_Response, addr, &eeprom_read_data)) {
+                    task_console_printf("EEPROM READ: Adder=0x%04X, Value=0x%02X\r\n", addr, eeprom_read_data);
+                } else {
+                    task_console_printf("Failed to read EEPROM data.\r\n");
+                }
+            } else if (strcasecmp(buf_token2, "W") == 0) { // write command
+                // buf_token4 is DATA (only for write)
+                char *buf_token4 = strtok(NULL, " \t\r\n");
+                if (buf_token4 == NULL) {
+                    task_console_printf("Invalid EEPROM write command format.\r\n");
+                    continue;
+                }
+                uint8_t eeprom_write_data = (uint8_t)strtoul(buf_token4, NULL, 16);
+                if (system_sensors_eeprom_write(Queue_EEPROM_Response, addr, eeprom_write_data)) {
+                    task_console_printf("EEPROM WRITE: Addr=0x%04X, Value=0x%02X\r\n", addr, eeprom_write_data);
+                } else {
+                    task_console_printf("Failed to write EEPROM data.\r\n");
+                }
+            } else {
+                task_console_printf("Invalid EEPROM command.\r\n");
+            }
+        } 
+        ///////////////////////////////////////////////////////////////////////////////////////////////////
+        // LIGHT command to read light sensor data
+        ///////////////////////////////////////////////////////////////////////////////////////////////////
+        else if (strcasecmp(buf_token1, "LIGHT") == 0){ // strcasecmp: case-insensitive string comparison
+            uint16_t ambient_light;
+            if(system_sensors_get_light(Queue_LIGHT_SENSOR_Response, &ambient_light)){
+                task_console_printf("Ambient Light: %d\r\n", ambient_light);
+            } else {
+                task_console_printf("Failed to read light sensor data.\r\n");
+            }
+        }
+        //////////////////////////////////////////////////////////////////////////////////////////////////
+        // I/O Expander command to read/write data
+        //////////////////////////////////////////////////////////////////////////////////////////////////
+        else if (strcasecmp(buf_token1, "IOEXP") == 0){
+            // buf_token2 is R/r or W/w
+            char *buf_token2 = strtok(NULL, " \t\r\n"); 
+            // buf_token3 is ADDR
+            char *buf_token3 = strtok(NULL, " \t\r\n"); 
+            if (buf_token2 == NULL || buf_token3 == NULL){
+                task_console_printf("Invalid IO Expander command format.\r\n");
+                continue;
+            }
+            uint8_t addr = (uint8_t)strtoul(buf_token3, NULL, 16);
+            
+            if (strcasecmp(buf_token2, "R") == 0) { // read command
+                uint8_t io_expander_read_data;
+                if (system_sensors_io_expander_read(Queue_IO_Expander_Response, addr, &io_expander_read_data)) {
+                    task_console_printf("IO Expander READ: Adder=0x%02X, Value=0x%02X\r\n", addr, io_expander_read_data);
+                } else {
+                    task_console_printf("Failed to read IO Expander data.\r\n");
+                }
+            } else if (strcasecmp(buf_token2, "W") == 0) { // write command
+                // buf_token4 is DATA (only for write)
+                char *buf_token4 = strtok(NULL, " \t\r\n");
+                if (buf_token4 == NULL) {
+                    task_console_printf("Invalid IO Expander write command format.\r\n");
+                    continue;
+                }
+                uint8_t io_expander_write_data = (uint8_t)strtoul(buf_token4, NULL, 16);
+                if (system_sensors_io_expander_write(Queue_IO_Expander_Response, addr, io_expander_write_data)) {
+                    task_console_printf("IO Expander WRITE: Addr=0x%02X, Value=0x%02X\r\n", addr, io_expander_write_data);
+                } else {
+                    task_console_printf("Failed to write IO Expander data.\r\n");
+                }
+            } else {
+                task_console_printf("Invalid IO Expander command.\r\n");
+            }
+        }
+        // Invalid command received
+        else {
             task_console_printf("Invalid command: %s\n\r", consume_console_buffer->data);
         }
 
@@ -115,10 +214,19 @@ bool task_console_resources_init_rx(void){
     produce_console_buffer->index = 0;
     consume_console_buffer->index = 0;
 
+    // Create return queue
+    Queue_IMU_Response = xQueueCreate(1, sizeof(device_response_msg_t));
+    Queue_EEPROM_Response = xQueueCreate(1, sizeof(device_response_msg_t));
+    Queue_LIGHT_SENSOR_Response = xQueueCreate(1, sizeof(device_response_msg_t));
+    Queue_IO_Expander_Response = xQueueCreate(1, sizeof(device_response_msg_t));
+    if (Queue_IMU_Response == NULL || Queue_EEPROM_Response == NULL || Queue_LIGHT_SENSOR_Response == NULL || Queue_IO_Expander_Response == NULL){
+        return false;
+    }
+
     // Create the console Rx task (bottom half task)
     rslt = xTaskCreate(
         task_console_rx,
-        "Console_Rx",
+        "task_console_rx",
         configMINIMAL_STACK_SIZE, // Stack depth in words
         NULL, // No parameters
         tskIDLE_PRIORITY + 1, // Task Priority (数字越大优先级越高)

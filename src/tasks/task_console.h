@@ -21,6 +21,10 @@
 #include "rtos_events.h"
 #include "cyhal_uart.h"
 
+// Added for homework 05
+#include "devices.h"
+#include "task_imu.h"
+
 #define INT_PRIORITY_CONSOLE 5 // Priority for console tasks and events
 #define CONSOLE_MAX_MESSAGE_LENGTH 128 
 #define CONSOLE_QUEUE_LENGTH 10
@@ -31,8 +35,20 @@ typedef struct {
     uint8_t index; // Current index in the buffer
 } console_buffer_t;
 
+/////////////////////////////////////////////////////////////////////////
+// Defined in task_console.c
+//////////////////////////////////////////////////////////////////////////
+// Handle for the Console UART
+extern cyhal_uart_t cy_retarget_io_uart_obj;
+
+bool task_console_init(void); 
+void console_event_handler(void *handler_arg, cyhal_uart_event_t event);
+
+
+/////////////////////////////////////////////////////////////////////////
+// Defined in task_console_rx.c
+//////////////////////////////////////////////////////////////////////////
 // Global variables used for receiving data
-// defined in task_console_rx.c
 extern console_buffer_t console_buffer1;
 extern console_buffer_t console_buffer2;
 extern console_buffer_t *produce_console_buffer; 
@@ -40,22 +56,24 @@ extern console_buffer_t *consume_console_buffer;
 extern TaskHandle_t TaskHandle_Console_Rx; // allocate a task handle
 extern QueueHandle_t Queue_Console_Rx_Responses;
 
+// return queues (Added for Homework 05)
+extern QueueHandle_t Queue_IMU_Response;
+extern QueueHandle_t Queue_EEPROM_Response;
+extern QueueHandle_t Queue_LIGHT_SENSOR_Response;
+extern QueueHandle_t Queue_IO_Expander_Response;
+
+bool task_console_resources_init_rx(void);
+void task_console_rx(void *param);
+
+
+/////////////////////////////////////////////////////////////////////////
+// Defined in task_console_tx.c
+//////////////////////////////////////////////////////////////////////////
 // Global variable for transmitting data
-// defined in task_console_tx.c
 extern circular_buffer_t *circular_buffer_tx; 
 extern QueueHandle_t xQueue_Console_Tx; 
 extern TaskHandle_t TaskHandle_Console_Tx;
-
-// Handle for the Console UART
-extern cyhal_uart_t cy_retarget_io_uart_obj;
-
-// defined in task_console.c
-bool task_console_init(void); 
-void console_event_handler(void *handler_arg, cyhal_uart_event_t event);
-// defined in task_console_rx.c
-bool task_console_resources_init_rx(void);
-void task_console_rx(void *param);
-// defined in task_console_tx.c
+ 
 bool task_console_resources_init_tx(void); 
 void task_console_printf(char *str_ptr, ...);
 void task_console_tx(void *param);

@@ -126,7 +126,7 @@ void task_io_expander(void *param){
 	task_console_printf("Starting IO Expander Task\r\n");
 
 	while (1){
-		if(xQueueReceive(Queue_IO_Expander_Requests, &request_packet, 1000) == pdTRUE){
+		if(xQueueReceive(Queue_IO_Expander_Requests, &request_packet, portMAX_DELAY) == pdTRUE){
 			//task_console_printf("IO Expander Request Received\r\n");
 			//printf("IO Expander Task: Request Received\r\n");
 		} else {

@@ -164,8 +164,7 @@ void task_eeprom(void *arg){
             if (request_packet.operation == DEVICE_OP_WRITE){
                 // Write operation, defined in eeprom.c
                 eeprom_write_enable(eeprom_spi_obj, eeprom_cs_pin);
-                eeprom_write_byte(eeprom_spi_obj, eeprom_cs_pin,
-                    request_packet.address, request_packet.value);
+                eeprom_write_byte(eeprom_spi_obj, eeprom_cs_pin, request_packet.address, request_packet.value);
                 eeprom_wait_for_write(eeprom_spi_obj, eeprom_cs_pin);
                 eeprom_write_disable(eeprom_spi_obj, eeprom_cs_pin);
                 // If the requester provided a return queue, send a response
