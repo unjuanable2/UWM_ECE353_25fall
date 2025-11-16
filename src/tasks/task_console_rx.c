@@ -214,7 +214,7 @@ bool task_console_resources_init_rx(void){
     produce_console_buffer->index = 0;
     consume_console_buffer->index = 0;
 
-    // Create return queue
+    // Create return queues
     Queue_IMU_Response = xQueueCreate(1, sizeof(device_response_msg_t));
     Queue_EEPROM_Response = xQueueCreate(1, sizeof(device_response_msg_t));
     Queue_LIGHT_SENSOR_Response = xQueueCreate(1, sizeof(device_response_msg_t));

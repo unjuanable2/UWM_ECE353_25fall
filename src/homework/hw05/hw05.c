@@ -37,7 +37,7 @@ cyhal_spi_t *SPI_Obj = NULL;
 SemaphoreHandle_t Semaphore_I2C = NULL;
 SemaphoreHandle_t Semaphore_SPI = NULL;
 
-QueueHandle_t Queue_System_Control_Responses = NULL; // not used
+QueueHandle_t Queue_System_Control_Responses = NULL; 
 
 /*****************************************************************************/
 /* Function Declarations                                                     */
@@ -98,9 +98,21 @@ void task_system_control(void *arg){
     task_console_printf("Starting System Control Task\r\n");
 
     /* Configure the IO Expander*/
-    system_sensors_io_expander_write(NULL, IOXP_ADDR_CONFIG, 0x80); //Set P7 as input, all others as outputs
+    system_sensors_io_expander_write(Queue_System_Control_Responses, IOXP_ADDR_CONFIG, 0x80); //Set P7 as input, all others as outputs
+    // Write 0x1000_0000 to CONFIG register (0x03) to
+    // set Pin7 as input and all others as outputs(Pin0-Pin6)
+
     /* Set the initial state of the LEDs*/
-    system_sensors_io_expander_write(NULL, IOXP_ADDR_OUTPUT_PORT, 0x01); //Turn on LED0
+    system_sensors_io_expander_write(Queue_System_Control_Responses, IOXP_ADDR_OUTPUT_PORT, 0x01); //Turn on LED0
+    // Write value to OUTPUT PORT register (0x01) to 
+    // turn on LED0: led_value = 0x0000_0001
+    // turn on LED1: led_value = 0x0000_0010
+    // turn on LED2: led_value = 0x0000_0100
+    // turn on LED3: led_value = 0x0000_1000
+    // turn on LED4: led_value = 0x0001_0000
+    // turn on LED5: led_value = 0x0010_0000
+    // turn on LED6: led_value = 0x0100_0000 = 0x40
+    // turn off all LEDs: led_value = 0x000_0000
 
     while(1){
         vTaskDelay(pdMS_TO_TICKS(500));

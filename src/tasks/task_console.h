@@ -56,15 +56,14 @@ extern console_buffer_t *consume_console_buffer;
 extern TaskHandle_t TaskHandle_Console_Rx; // allocate a task handle
 extern QueueHandle_t Queue_Console_Rx_Responses;
 
+bool task_console_resources_init_rx(void);
+void task_console_rx(void *param);
+
 // return queues (Added for Homework 05)
 extern QueueHandle_t Queue_IMU_Response;
 extern QueueHandle_t Queue_EEPROM_Response;
 extern QueueHandle_t Queue_LIGHT_SENSOR_Response;
 extern QueueHandle_t Queue_IO_Expander_Response;
-
-bool task_console_resources_init_rx(void);
-void task_console_rx(void *param);
-
 
 /////////////////////////////////////////////////////////////////////////
 // Defined in task_console_tx.c
