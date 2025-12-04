@@ -23,7 +23,7 @@
 
 bool task_imu_resources_init(void *spi_semaphore, cyhal_spi_t *spi_obj, cyhal_gpio_t cs_pin);
 void task_imu(void *arg);
-bool system_imu_read_data(QueueHandle_t return_queue, uint8_t *accel_data);
+bool system_imu_read_data(QueueHandle_t return_queue, int16_t accel_data[3]);
 
 #endif /* ECE353_FREERTOS */
 

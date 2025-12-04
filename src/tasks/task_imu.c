@@ -116,7 +116,7 @@ void task_imu(void *arg){
  * @brief Any other task that wants to use the IMU peripheral should use this function.
  * 
  */
-bool system_imu_read_data(QueueHandle_t return_queue, uint8_t *accel_data){
+bool system_imu_read_data(QueueHandle_t return_queue, int16_t accel_data[3]){
     if(return_queue == NULL || accel_data == NULL){
         return false;
     }

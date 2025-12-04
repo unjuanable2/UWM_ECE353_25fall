@@ -10,6 +10,7 @@
  */
 
  #include "battleship.h"
+#include "lcd-io.h"
  #include "task_lcd.h"
 
  #ifdef ECE353_FREERTOS
@@ -49,15 +50,36 @@ bool battleship_draw_game_board(uint8_t player_id){
             if(!battleship_get_box_coordinates(&coord, col, row)){
                 return false; // Failed to get box coordinates
             }
-            // Draw the outer rectangle: a 20×20 pixel blue square
-            lcd_draw_rectangle(
+
+            if (player_id == 1){
+                // For Player 1, draw a 20×20 pixel blue square
+                lcd_draw_rectangle(
                 coord.x, // x_start
                 coord.y, // y_start
                 BATTLESHIP_BOX_WIDTH, // width
                 BATTLESHIP_BOX_HEIGHT, // height
                 LCD_COLOR_BLUE, // fill color
                 false); // not centered
-            // Draw the inner rectangle: a 16×16 pixel white square
+            } else if (player_id == 2){
+                // For Player 2, draw a 20×20 pixel red square
+                lcd_draw_rectangle(
+                coord.x, // x_start
+                coord.y, // y_start
+                BATTLESHIP_BOX_WIDTH, // width
+                BATTLESHIP_BOX_HEIGHT, // height
+                LCD_COLOR_RED, // fill color
+                false); // not centered
+            } else { // For INIT state or any other, draw a 20×20 pixel white square
+                lcd_draw_rectangle(
+                coord.x, // x_start
+                coord.y, // y_start
+                BATTLESHIP_BOX_WIDTH, // width
+                BATTLESHIP_BOX_HEIGHT, // height
+                LCD_COLOR_WHITE, // fill color
+                false); // not centered
+            } 
+            
+            // Draw the inner rectangle: a 16×16 pixel black square
             lcd_draw_rectangle(
                 coord.x + BATTLESHIP_BORDER_WIDTH/2, // x_start
                 coord.y + BATTLESHIP_BORDER_WIDTH/2, // y_start

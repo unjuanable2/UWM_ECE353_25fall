@@ -55,5 +55,8 @@ extern QueueHandle_t xQueue_LCD;
 void task_lcd(void *pvParameters); /* LCD Task */
 bool task_lcd_init(void); /* LCD Task Initialization */
 
+bool system_draw_board(QueueHandle_t return_queue, uint8_t player_id);
+bool system_draw_message(QueueHandle_t return_queue, lcd_console_payload_t *console_payload);
+
 #endif
 #endif /* TASK_LCD_H */

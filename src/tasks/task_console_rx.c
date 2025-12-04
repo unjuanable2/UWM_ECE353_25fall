@@ -82,9 +82,9 @@ void task_console_rx(void *param){
         // IMU command to read accelerometer data
         ///////////////////////////////////////////////////////////////////////////////////////////////////
         else if (strcasecmp(buf_token1, "IMU") == 0){ // strcasecmp: case-insensitive string comparison
-            uint16_t accel_data[3];
-            if(system_imu_read_data(Queue_IMU_Response, (uint8_t *)accel_data)){
-                task_console_printf("IMU Data X: %d, Y: %d, Z: %d\r\n", accel_data[0], accel_data[1], accel_data[2]);
+            int16_t accel_data[3];
+            if(system_imu_read_data(Queue_IMU_Response, accel_data)){
+                task_console_printf("IMU Data X: %d, Y: %d, Z: %d\r\n", (int16_t)accel_data[0], (int16_t)accel_data[1], (int16_t)accel_data[2]);
             } else {
                 task_console_printf("Failed to read IMU data.\r\n");
             }

@@ -46,6 +46,7 @@ typedef enum {
 } battleship_box_status_t;
 
 typedef struct{
+    uint8_t player_id; 
     uint8_t row; // Row (0-9)
     uint8_t col; // Column (0-9)
     uint16_t border_color; // Border color of the box

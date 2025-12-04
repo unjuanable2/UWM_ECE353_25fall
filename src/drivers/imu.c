@@ -137,6 +137,8 @@ bool imu_init(cyhal_spi_t *spi_obj, cyhal_gpio_t cs_pin){
     // - Increase ODR for lower latency, but also increases power consumption
     //
     // FS_XL_2G (defined in imu.h): the sensitivity of the accelerometer is set to ±2g
+    // +2g ~ -2g is mapped to +32768 ~ -32768 (16-bit signed integer) in the output data
+    // +1g = 16384
 
     return true;
 }
