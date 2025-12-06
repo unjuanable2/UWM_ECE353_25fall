@@ -62,6 +62,54 @@ bool system_draw_message(QueueHandle_t return_queue, lcd_console_payload_t *cons
     return true;
 }
 
+
+/**
+ * @brief provided to any other tasks which need to send messages (draw cursor according to col, row, border_color, fill_color) to the LCD gatekeeper task
+ * 
+ */
+bool system_draw_new_cursor(QueueHandle_t return_queue, uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color){
+    lcd_msg_t lcd_msg;
+    lcd_cmd_status_t cmd_status;
+
+    lcd_msg.command = LCD_CMD_DRAW_TILE;
+    lcd_msg.payload.battleship.col = col;
+    lcd_msg.payload.battleship.row = row;
+    lcd_msg.payload.battleship.border_color = border_color;
+    lcd_msg.payload.battleship.fill_color = fill_color;
+    lcd_msg.response_queue = return_queue;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+
+    // Wait for response
+    xQueueReceive(return_queue, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_SUCCESS){
+        task_console_printf("LCD_CMD_DRAW_TILE failed\n");
+        return false;
+    }
+    return true;
+}
+
+/**
+ * @brief provided to any other tasks which need to send messages (draw ship according to ship payload) to the LCD gatekeeper task
+ * 
+ */
+bool system_draw_ship_on_board(QueueHandle_t return_queue, battleship_payload_t *ship){
+    lcd_msg_t lcd_msg;
+    lcd_cmd_status_t cmd_status;
+
+    lcd_msg.command = LCD_CMD_DRAW_SHIP;
+    lcd_msg.payload.battleship = *ship;
+    lcd_msg.response_queue = return_queue;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+
+    // Wait for response
+    xQueueReceive(return_queue, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_SUCCESS){
+        task_console_printf("LCD_CMD_DRAW_SHIP failed\n");
+        return false;
+    }
+    return true;
+}
+
 /**
  * @brief Gatekeeper task for the LCD.  
  * This task receives messages from other tasks. Each message contains a command.

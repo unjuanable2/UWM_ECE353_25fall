@@ -17,15 +17,17 @@
 #include "drivers.h"
 #include "rtos_events.h"
 
+#define BATTLESHIP_GRID_ROWS 10
+#define BATTLESHIP_GRID_COLS 10
+
 // Each square of the Battleship game board shall be 20x20 pixels
 #define BATTLESHIP_BOX_WIDTH   20
 #define BATTLESHIP_BOX_HEIGHT  20
-
 #define BATTLESHIP_BORDER_WIDTH 4
 
-// #define BATTLESHIP_PLAYER_0_COLOR LCD_COLOR_BLUE
-// #define BATTLESHIP_PLAYER_1_COLOR LCD_COLOR_RED
-// #define BATTLESHIP_CURSOR_COLOR LCD_COLOR_GREEN
+#define BATTLESHIP_PLAYER_1_COLOR LCD_COLOR_BLUE
+#define BATTLESHIP_PLAYER_2_COLOR LCD_COLOR_RED
+#define BATTLESHIP_CURSOR_COLOR LCD_COLOR_GREEN
 
 #define BATTLESHIP_LEFT_MARGIN  10 
 #define BATTLESHIP_TOP_MARGIN   20 
@@ -56,7 +58,8 @@ typedef struct{
 } battleship_payload_t;
 
 bool battleship_draw_game_board(uint8_t player_id);
-bool battleship_draw_cursor(uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color);
+bool battleship_draw_ship(battleship_payload_t *ship);
+bool battleship_draw_cursor(uint8_t col, uint8_t row);
 bool battleship_clear_cursor(uint8_t col, uint8_t row, uint8_t player_id);
 
 #endif // ECE353_FREERTOS

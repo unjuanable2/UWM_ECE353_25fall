@@ -15,6 +15,31 @@
 
  #ifdef ECE353_FREERTOS
 
+ // Added for hw06
+ #include "task_console.h"
+
+// true = this cell already has a ship drawn on it
+static bool g_board_occupied[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
+// border color of this cell
+static uint32_t g_board_border_color[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
+// fill color of this cell
+static uint32_t g_board_fill_color[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
+
+/**
+ * @brief Reset the internal board state to "no ships".
+ * 
+ * Called whenever we redraw the entire game board.
+ */
+static void battleship_reset_board_state(void){
+    for (uint8_t r = 0; r < BATTLESHIP_GRID_ROWS; r++){
+        for (uint8_t c = 0; c < BATTLESHIP_GRID_COLS; c++){
+            g_board_occupied[r][c] = false;
+            g_board_border_color[r][c] = LCD_COLOR_WHITE; // border color of an empty cell
+            g_board_fill_color[r][c]   = LCD_COLOR_BLACK; // inner color of an empty cell
+        }
+    }
+}
+
 /**
  * @brief Get the coordinates of a box on the LCD screen.
  * 
@@ -58,8 +83,11 @@ bool battleship_draw_game_board(uint8_t player_id){
                 coord.y, // y_start
                 BATTLESHIP_BOX_WIDTH, // width
                 BATTLESHIP_BOX_HEIGHT, // height
-                LCD_COLOR_BLUE, // fill color
+                BATTLESHIP_PLAYER_1_COLOR, // fill color
                 false); // not centered
+
+                // Update border color of this cell
+                g_board_border_color[row][col] = BATTLESHIP_PLAYER_1_COLOR;
             } else if (player_id == 2){
                 // For Player 2, draw a 20×20 pixel red square
                 lcd_draw_rectangle(
@@ -67,8 +95,11 @@ bool battleship_draw_game_board(uint8_t player_id){
                 coord.y, // y_start
                 BATTLESHIP_BOX_WIDTH, // width
                 BATTLESHIP_BOX_HEIGHT, // height
-                LCD_COLOR_RED, // fill color
+                BATTLESHIP_PLAYER_2_COLOR, // fill color
                 false); // not centered
+
+                // Update border color of this cell
+                g_board_border_color[row][col] = BATTLESHIP_PLAYER_2_COLOR;
             } else { // For INIT state or any other, draw a 20×20 pixel white square
                 lcd_draw_rectangle(
                 coord.x, // x_start
@@ -100,7 +131,7 @@ bool battleship_draw_game_board(uint8_t player_id){
  * @param row 
  * @return true if the cursor was drawn successfully, false otherwise.
  */
-bool battleship_draw_cursor(uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color){
+bool battleship_draw_cursor(uint8_t col, uint8_t row){
     lcd_coord_t coord;
     if(!battleship_get_box_coordinates(&coord, col, row)){
         return false; // Failed to get box coordinates
@@ -112,8 +143,19 @@ bool battleship_draw_cursor(uint8_t col, uint8_t row, uint16_t border_color, uin
         coord.y, // y_start
         BATTLESHIP_BOX_WIDTH, // width
         BATTLESHIP_BOX_HEIGHT, // height
-        border_color, // border color
+        BATTLESHIP_CURSOR_COLOR, // border color
         false); // not centered
+
+
+    // Determine the actual fill color based on whether the cell is occupied
+    uint32_t actual_fill_color;
+    if(g_board_occupied[row][col]){
+        actual_fill_color = g_board_fill_color[row][col]; // Use the stored fill color
+    } else {
+        actual_fill_color = LCD_COLOR_BLACK; // Default fill color for empty cell
+    }
+
+    
     // Draw the inner rectangle: a 16×16 pixel fill
     lcd_draw_rectangle(
         coord.x + BATTLESHIP_BORDER_WIDTH/2, // x_start
@@ -127,8 +169,7 @@ bool battleship_draw_cursor(uint8_t col, uint8_t row, uint16_t border_color, uin
 }
 
 /**
- * @brief 
- *  Restores a box border to the color of the game board 
+ * @brief Restores a box border to the color of the game board 
  * @param col 
  * @param row 
  * @param player_id 
@@ -141,6 +182,24 @@ bool battleship_clear_cursor(uint8_t col, uint8_t row, uint8_t player_id){
         return false; // Failed to get box coordinates
     }
 
+    // erase the outer rectangle: restore border color based on player ID
+    uint16_t border_color;
+    if(player_id == 1){
+        border_color = LCD_COLOR_BLUE;
+    } else if(player_id == 2){
+        border_color = LCD_COLOR_RED;
+    } else {
+        border_color = LCD_COLOR_WHITE; // Default border color for INIT state or others
+    }
+    lcd_draw_rectangle(
+        coord.x, // x_start
+        coord.y, // y_start
+        BATTLESHIP_BOX_WIDTH, // width
+        BATTLESHIP_BOX_HEIGHT, // height
+        border_color, // restore border color
+        false); // not centered
+
+    // erase the inner rectangle: restore fill color to black
     lcd_draw_rectangle(
         coord.x + BATTLESHIP_BORDER_WIDTH/2, // x_start
         coord.y + BATTLESHIP_BORDER_WIDTH/2, // y_start
@@ -152,6 +211,12 @@ bool battleship_clear_cursor(uint8_t col, uint8_t row, uint8_t player_id){
     return true;
 }
 
+/**
+ * @brief Draws a ship on the LCD screen.
+ * 
+ * @param ship Pointer to the battleship_payload_t structure containing ship information.
+ * @return true if the ship was drawn successfully, false otherwise.
+ */
 bool battleship_draw_ship(battleship_payload_t *ship){
     if(ship == NULL){
         return false;
@@ -166,9 +231,12 @@ bool battleship_draw_ship(battleship_payload_t *ship){
     } else if(ship->type == BATTLESHIP_TYPE_BATTLESHIP){
         ship_length = 4;
         ship_name = "Battleship";
-    } else if(ship->type == BATTLESHIP_TYPE_CRUISER || ship->type == BATTLESHIP_TYPE_SUBMARINE){
+    } else if(ship->type == BATTLESHIP_TYPE_CRUISER){
         ship_length = 3;
-        ship_name = "Cruiser/Submarine";
+        ship_name = "Cruiser";
+    } else if(ship->type == BATTLESHIP_TYPE_SUBMARINE){
+        ship_length = 3;
+        ship_name = "Submarine";
     } else if(ship->type == BATTLESHIP_TYPE_DESTROYER){
         ship_length = 2;
         ship_name = "Destroyer";
@@ -178,40 +246,51 @@ bool battleship_draw_ship(battleship_payload_t *ship){
 
     // Validate all coordinate parameters before drawing
     if(ship->col >= 10 || ship->row >= 10){ // Invalid starting coordinates
-        printf("Correctly detected invalid ship placement (invalid coordinates)\n");
+        task_console_printf("Correctly detected invalid ship placement (invalid coordinates)\n");
         return false; 
     }
     if(ship->horizontal){// Horizontal ship
         if(ship->col + ship_length > 10){
-            printf("Correctly detected invalid ship placement (too far right)\n");
+            task_console_printf("Correctly detected invalid ship placement (too far right)\n");
             return false; 
         }
     } else { // Vertical ship
         if(ship->row + ship_length > 10){
-            printf("Correctly detected invalid ship placement (too far down)\n");
+            task_console_printf("Correctly detected invalid ship placement (too far down)\n");
             return false; 
         }
+    }
+
+    // Decide the color of the ship based on player ID
+    uint32_t ship_color;
+    if(ship->player_id == 1){
+        ship_color = LCD_COLOR_BLUE;
+    } else if(ship->player_id == 2){
+        ship_color = LCD_COLOR_RED;
+    } else {
+        task_console_printf("Invalid player ID: %d\n", ship->player_id);
+        return false; // Invalid player ID
     }
 
     // Draw the ship on the LCD
     if(ship->horizontal){ // Horizontal ship
         for(uint8_t i = 0; i < ship_length; i++){
-            if(!battleship_draw_cursor(ship->col+i, ship->row, LCD_COLOR_BLUE, LCD_COLOR_BLUE)){
-                printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row, ship->col+i);
+            if(!battleship_draw_cursor(ship->col+i, ship->row, ship_color, ship_color)){
+                task_console_printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row, ship->col+i);
                 return false;
             }
         }
         // Successfully drew the ship
-        printf("Drew %s successfully at (%d, %d)\n",ship_name, ship->row, ship->col);
+        task_console_printf("Drew %s successfully at (%d, %d)\n",ship_name, ship->row, ship->col);
     } else { // Vertical ship
         for(uint8_t i = 0; i < ship_length; i++){
-            if(!battleship_draw_cursor(ship->col, ship->row+i, LCD_COLOR_BLUE, LCD_COLOR_BLUE)){
-                printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row+i, ship->col);
+            if(!battleship_draw_cursor(ship->col, ship->row+i, ship_color, ship_color)){
+                task_console_printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row+i, ship->col);
                 return false;
             }
         }
         // Successfully drew the ship
-        printf("Drew %s successfully at (%d, %d)\n", ship_name, ship->row, ship->col);
+        task_console_printf("Drew %s successfully at (%d, %d)\n", ship_name, ship->row, ship->col);
     }
 
     return true;

@@ -14,9 +14,15 @@
 #include "drivers.h"
 #include "task_console.h"
 #include "cyhal_uart.h"
+
 // Added for Homework 05
 #include "devices.h"
 #include "task_imu.h"
+
+// Added for Homework 06
+ #include "rtos_events.h"
+ #include "task_ipc.h"
+
 /**
  * @brief
  * This file contains the implementation of the console receive (Rx) task.
@@ -176,6 +182,20 @@ void task_console_rx(void *param){
                 task_console_printf("Invalid IO Expander command.\r\n");
             }
         }
+
+        // Added for Homework 06 (only for debugging)
+        else if (strcasecmp(buf_token1, "EVENT_RX_IPC_GAME_CONTROL_ACK") == 0){
+            xEventGroupSetBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_ACK);
+        } else if (strcasecmp(buf_token1, "EVENT_RX_IPC_GAME_CONTROL_NEW_GAME") == 0){
+            xEventGroupSetBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_NEW_GAME);
+        } else if (strcasecmp(buf_token1, "TX_IPC_GAME_CONTROL_NEW_GAME") == 0){
+            ipc_send_game_control(IPC_GAME_CONTROL_NEW_GAME);
+        } else if (strcasecmp(buf_token1, "TX_IPC_GAME_CONTROL_PLAYER_READY") == 0){
+            ipc_send_game_control(IPC_GAME_CONTROL_PLAYER_READY);
+        } else if (strcasecmp(buf_token1, "TX_IPC_GAME_CONTROL_ACK") == 0){
+            ipc_send_game_control(IPC_GAME_CONTROL_ACK);
+        }
+
         // Invalid command received
         else {
             task_console_printf("Invalid command: %s\n\r", consume_console_buffer->data);

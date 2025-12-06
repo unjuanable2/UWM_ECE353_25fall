@@ -58,6 +58,13 @@ void task_ipc_rx(void *param){
                 break;
             case IPC_CMD_GAME_CONTROL:
                 task_console_printf("GAME CONTROL: %s\n\r", ipc_game_control_to_string(packet.game_control));
+                if (packet.game_control == IPC_GAME_CONTROL_NEW_GAME) {
+                    xEventGroupSetBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_NEW_GAME);
+                } else if (packet.game_control == IPC_GAME_CONTROL_PLAYER_READY) {
+                    xEventGroupSetBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_PLAYER_READY);
+                } else if (packet.game_control == IPC_GAME_CONTROL_ACK) {
+                    xEventGroupSetBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_ACK);
+                }
                 break;
             case IPC_CMD_ERROR:
                 task_console_printf("ERROR: %s\n\r", ipc_error_to_string(packet.error));

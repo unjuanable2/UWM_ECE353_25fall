@@ -57,6 +57,8 @@ bool task_lcd_init(void); /* LCD Task Initialization */
 
 bool system_draw_board(QueueHandle_t return_queue, uint8_t player_id);
 bool system_draw_message(QueueHandle_t return_queue, lcd_console_payload_t *console_payload);
+bool system_draw_cursor(QueueHandle_t return_queue, uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color);
+bool system_draw_ship_on_board(QueueHandle_t return_queue, battleship_payload_t *ship);
 
 #endif
 #endif /* TASK_LCD_H */
