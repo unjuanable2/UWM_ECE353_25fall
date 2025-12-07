@@ -499,8 +499,8 @@ void task_system_control(void *arg){
                         game_info.PlaceShip_horizontal ? "horizontally" : "vertically");
                     
                     // Draw initial cursor
-                    system_draw_cursor(xQueue_LCD_response, game_info.PlaceShip_cursor_col, game_info.PlaceShip_cursor_row,
-                        LCD_COLOR_WHITE, LCD_COLOR_BLACK);
+                    system_draw_new_cursor(xQueue_LCD_response, game_info.PlaceShip_cursor_col, game_info.PlaceShip_cursor_row,
+                        BATTLESHIP_CURSOR_COLOR, LCD_COLOR_BLACK);
                     vTaskDelay(pdMS_TO_TICKS(100));
                     task_console_printf("GAME_STATE_PLACE_SHIPS: Successfully drew initial cursor at (%d, %d)\r\n",
                         game_info.PlaceShip_cursor_row, game_info.PlaceShip_cursor_col);
@@ -540,15 +540,15 @@ void task_system_control(void *arg){
                             task_console_printf("GAME_STATE_PLACE_SHIPS: Move cursor to (%d, %d)\r\n", new_row, new_col);
 
                             // erase old cursor
-                            system_draw_cursor(xQueue_LCD_response, game_info.PlaceShip_cursor_col, game_info.PlaceShip_cursor_row,
+                            system_draw_new_cursor(xQueue_LCD_response, game_info.PlaceShip_cursor_col, game_info.PlaceShip_cursor_row,
                                 ((game_info.I_am_player1)? LCD_COLOR_BLUE : LCD_COLOR_RED), LCD_COLOR_BLACK);
                             vTaskDelay(pdMS_TO_TICKS(100));
 
                             // redraw cursor
                             game_info.PlaceShip_cursor_row = new_row;
                             game_info.PlaceShip_cursor_col = new_col;
-                            system_draw_cursor(xQueue_LCD_response, game_info.PlaceShip_cursor_col, game_info.PlaceShip_cursor_row,
-                                LCD_COLOR_WHITE, LCD_COLOR_BLACK);
+                            system_draw_new_cursor(xQueue_LCD_response, game_info.PlaceShip_cursor_col, game_info.PlaceShip_cursor_row,
+                                BATTLESHIP_CURSOR_COLOR, LCD_COLOR_BLACK);
                             vTaskDelay(pdMS_TO_TICKS(100));
 
                             game_info.PlaceShip_last_move_tick = xTaskGetTickCount();
@@ -573,7 +573,7 @@ void task_system_control(void *arg){
                 }
                 if (game_state_events & EVENT_BUTTON_SW2_PRESSED) {
                     task_console_printf("GAME_STATE_PLACE_SHIPS: Confirm placing ship %d at (%d, %d) %s\r\n",
-                        game_info.num_ships_placed,
+                        game_info.num_ships_placed+1,
                         game_info.PlaceShip_cursor_row,
                         game_info.PlaceShip_cursor_col,
                         game_info.PlaceShip_horizontal ? "horizontally" : "vertically");
@@ -583,8 +583,8 @@ void task_system_control(void *arg){
                     PlaceShip_ship.player_id = game_info.I_am_player1 ? 1 : 2;
                     PlaceShip_ship.row = game_info.PlaceShip_cursor_row;
                     PlaceShip_ship.col = game_info.PlaceShip_cursor_col;
-                    PlaceShip_ship.border_color = game_info.I_am_player1 ? LCD_COLOR_BLUE : LCD_COLOR_RED;
-                    PlaceShip_ship.fill_color = game_info.I_am_player1 ? LCD_COLOR_BLUE : LCD_COLOR_RED;
+                    PlaceShip_ship.border_color = game_info.I_am_player1 ? BATTLESHIP_PLAYER_1_COLOR : BATTLESHIP_PLAYER_2_COLOR;
+                    PlaceShip_ship.fill_color = game_info.I_am_player1 ? BATTLESHIP_PLAYER_1_COLOR : BATTLESHIP_PLAYER_2_COLOR;
                     PlaceShip_ship.type = PlaceShip_ship_order[game_info.num_ships_placed];
                     PlaceShip_ship.horizontal = game_info.PlaceShip_horizontal;
                     if(system_draw_ship_on_board(xQueue_LCD_response, &PlaceShip_ship)) { 
@@ -592,8 +592,8 @@ void task_system_control(void *arg){
                         game_info.num_ships_placed++;
                         vTaskDelay(pdMS_TO_TICKS(100));
                     } else {
-                        task_console_printf("GAME_STATE_PLACE_SHIPS: Failed to draw ship %s %s on board\r\n", 
-                            PlaceShip_ship_order[game_info.num_ships_placed],
+                        task_console_printf("GAME_STATE_PLACE_SHIPS: Failed to draw ship %d %s on board\r\n", 
+                            game_info.num_ships_placed+1,
                             PlaceShip_ship.horizontal ? "horizontally" : "vertically");
                     }
 
@@ -616,9 +616,32 @@ void task_system_control(void *arg){
                 } // else stay in GAME_STATE_PLACE_SHIPS
                 break;
             case GAME_STATE_WAIT_READY:
-                // - 等待对方发送 IPC_GAME_CONTROL_PLAYER_READY
-                // - 收到后发送 IPC_GAME_CONTROL_ACK
-                // - 双方都准备好后，Player1 先手，进入 MY_TURN
+                task_console_printf("GAME_STATE_WAIT_READY: Waiting for opponent ready...\r\n");
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                // Wait for IPC_GAME_CONTROL_PLAYER_READY ipc packet from opponent
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                game_state_events = xEventGroupWaitBits(ECE353_RTOS_Events,
+                    EVENT_RX_IPC_GAME_CONTROL_PLAYER_READY ,
+                    pdTRUE, // Clear bits on exit
+                    pdFALSE, // Wait for any bit
+                    portMAX_DELAY);
+                if(game_state_events & EVENT_RX_IPC_GAME_CONTROL_PLAYER_READY){
+                    task_console_printf("GAME_STATE_WAIT_READY: Received IPC_GAME_CONTROL_PLAYER_READY\r\n");
+
+                    // Send IPC_GAME_CONTROL_ACK
+                    if (ipc_send_game_control(IPC_GAME_CONTROL_ACK)){
+                        task_console_printf("GAME_STATE_WAIT_READY: Sent IPC_GAME_CONTROL_ACK\r\n");
+                    } else {
+                        task_console_printf("GAME_STATE_WAIT_READY: Fail to send IPC_GAME_CONTROL_ACK\r\n");
+                    }
+
+                    // Both players are ready, Player 1 starts first
+                    if (game_info.I_am_player1) {
+                        game_info.next_state = GAME_STATE_MY_TURN;
+                    } else {
+                        game_info.next_state = GAME_STATE_OPP_TURN;
+                    }
+                }
                 break;
             case GAME_STATE_MY_TURN:
                 // - 显示 "Current Move: Yours"

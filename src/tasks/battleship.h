@@ -59,8 +59,8 @@ typedef struct{
 
 bool battleship_draw_game_board(uint8_t player_id);
 bool battleship_draw_ship(battleship_payload_t *ship);
-bool battleship_draw_cursor(uint8_t col, uint8_t row);
-bool battleship_clear_cursor(uint8_t col, uint8_t row, uint8_t player_id);
+bool battleship_draw_cursor(uint8_t col, uint8_t row, uint32_t border_color, uint32_t fill_color);
+bool battleship_clear_cursor(uint8_t col, uint8_t row);
 
 #endif // ECE353_FREERTOS
 

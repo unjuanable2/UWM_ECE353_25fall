@@ -188,12 +188,14 @@ void task_console_rx(void *param){
             xEventGroupSetBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_ACK);
         } else if (strcasecmp(buf_token1, "EVENT_RX_IPC_GAME_CONTROL_NEW_GAME") == 0){
             xEventGroupSetBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_NEW_GAME);
+        } else if (strcasecmp(buf_token1, "EVENT_RX_IPC_GAME_CONTROL_PLAYER_READY") == 0){
+            xEventGroupSetBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_PLAYER_READY);
+        } else if (strcasecmp(buf_token1, "TX_IPC_GAME_CONTROL_ACK") == 0){
+            ipc_send_game_control(IPC_GAME_CONTROL_ACK);
         } else if (strcasecmp(buf_token1, "TX_IPC_GAME_CONTROL_NEW_GAME") == 0){
             ipc_send_game_control(IPC_GAME_CONTROL_NEW_GAME);
         } else if (strcasecmp(buf_token1, "TX_IPC_GAME_CONTROL_PLAYER_READY") == 0){
             ipc_send_game_control(IPC_GAME_CONTROL_PLAYER_READY);
-        } else if (strcasecmp(buf_token1, "TX_IPC_GAME_CONTROL_ACK") == 0){
-            ipc_send_game_control(IPC_GAME_CONTROL_ACK);
         }
 
         // Invalid command received

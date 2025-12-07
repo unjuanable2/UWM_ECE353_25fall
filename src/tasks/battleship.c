@@ -24,21 +24,7 @@ static bool g_board_occupied[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
 static uint32_t g_board_border_color[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
 // fill color of this cell
 static uint32_t g_board_fill_color[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
-
-/**
- * @brief Reset the internal board state to "no ships".
- * 
- * Called whenever we redraw the entire game board.
- */
-static void battleship_reset_board_state(void){
-    for (uint8_t r = 0; r < BATTLESHIP_GRID_ROWS; r++){
-        for (uint8_t c = 0; c < BATTLESHIP_GRID_COLS; c++){
-            g_board_occupied[r][c] = false;
-            g_board_border_color[r][c] = LCD_COLOR_WHITE; // border color of an empty cell
-            g_board_fill_color[r][c]   = LCD_COLOR_BLACK; // inner color of an empty cell
-        }
-    }
-}
+ 
 
 /**
  * @brief Get the coordinates of a box on the LCD screen.
@@ -131,7 +117,7 @@ bool battleship_draw_game_board(uint8_t player_id){
  * @param row 
  * @return true if the cursor was drawn successfully, false otherwise.
  */
-bool battleship_draw_cursor(uint8_t col, uint8_t row){
+bool battleship_draw_cursor(uint8_t col, uint8_t row, uint32_t border_color, uint32_t fill_color){
     lcd_coord_t coord;
     if(!battleship_get_box_coordinates(&coord, col, row)){
         return false; // Failed to get box coordinates
@@ -143,26 +129,23 @@ bool battleship_draw_cursor(uint8_t col, uint8_t row){
         coord.y, // y_start
         BATTLESHIP_BOX_WIDTH, // width
         BATTLESHIP_BOX_HEIGHT, // height
-        BATTLESHIP_CURSOR_COLOR, // border color
+        border_color, // border color
         false); // not centered
-
 
     // Determine the actual fill color based on whether the cell is occupied
     uint32_t actual_fill_color;
-    if(g_board_occupied[row][col]){
+    if(g_board_occupied[row][col]){ // If there is a ship in this cell
         actual_fill_color = g_board_fill_color[row][col]; // Use the stored fill color
-    } else {
-        actual_fill_color = LCD_COLOR_BLACK; // Default fill color for empty cell
+    } else { // If there is no ship in this cell
+        actual_fill_color = fill_color; // Default fill color for empty cell
     }
-
-    
     // Draw the inner rectangle: a 16×16 pixel fill
     lcd_draw_rectangle(
         coord.x + BATTLESHIP_BORDER_WIDTH/2, // x_start
         coord.y + BATTLESHIP_BORDER_WIDTH/2, // y_start
         BATTLESHIP_BOX_WIDTH - BATTLESHIP_BORDER_WIDTH, // width
         BATTLESHIP_BOX_HEIGHT - BATTLESHIP_BORDER_WIDTH, // height
-        fill_color, // fill color
+        actual_fill_color, // fill color
         false); // not centered
 
     return true;
@@ -172,40 +155,37 @@ bool battleship_draw_cursor(uint8_t col, uint8_t row){
  * @brief Restores a box border to the color of the game board 
  * @param col 
  * @param row 
- * @param player_id 
  * @return true 
  * @return false 
  */
-bool battleship_clear_cursor(uint8_t col, uint8_t row, uint8_t player_id){
+bool battleship_clear_cursor(uint8_t col, uint8_t row){
     lcd_coord_t coord;
     if(!battleship_get_box_coordinates(&coord, col, row)){
         return false; // Failed to get box coordinates
     }
 
     // erase the outer rectangle: restore border color based on player ID
-    uint16_t border_color;
-    if(player_id == 1){
-        border_color = LCD_COLOR_BLUE;
-    } else if(player_id == 2){
-        border_color = LCD_COLOR_RED;
-    } else {
-        border_color = LCD_COLOR_WHITE; // Default border color for INIT state or others
-    }
     lcd_draw_rectangle(
         coord.x, // x_start
         coord.y, // y_start
         BATTLESHIP_BOX_WIDTH, // width
         BATTLESHIP_BOX_HEIGHT, // height
-        border_color, // restore border color
+        g_board_border_color[row][col], // restore border color
         false); // not centered
 
     // erase the inner rectangle: restore fill color to black
+    uint32_t actual_fill_color;
+    if(g_board_occupied[row][col]){ // If there is a ship in this cell
+        actual_fill_color = g_board_fill_color[row][col]; // Use the stored fill color
+    } else { // If there is no ship in this cell
+        actual_fill_color = LCD_COLOR_BLACK; // Default fill color for empty cell
+    }
     lcd_draw_rectangle(
         coord.x + BATTLESHIP_BORDER_WIDTH/2, // x_start
         coord.y + BATTLESHIP_BORDER_WIDTH/2, // y_start
         BATTLESHIP_BOX_WIDTH - BATTLESHIP_BORDER_WIDTH, // width
         BATTLESHIP_BOX_HEIGHT - BATTLESHIP_BORDER_WIDTH, // height
-        LCD_COLOR_BLACK, // restore fill color to black
+        actual_fill_color, // restore fill color
         false); // not centered
 
     return true;
@@ -261,12 +241,23 @@ bool battleship_draw_ship(battleship_payload_t *ship){
         }
     }
 
+    // Verify that no part of the ship overlaps with an existing ship
+    for (uint8_t i = 0; i < ship_length; i++) {
+        uint8_t cell_row = ship->row + (ship->horizontal ? 0 : i);
+        uint8_t cell_col = ship->col + (ship->horizontal ? i : 0);
+        if (g_board_occupied[cell_row][cell_col]) {
+            task_console_printf("Detected invalid ship placement (overlap at row=%d, col=%d)\n",
+                                cell_row, cell_col);
+            return false;
+        }
+    }
+
     // Decide the color of the ship based on player ID
     uint32_t ship_color;
     if(ship->player_id == 1){
-        ship_color = LCD_COLOR_BLUE;
+        ship_color = BATTLESHIP_PLAYER_1_COLOR;
     } else if(ship->player_id == 2){
-        ship_color = LCD_COLOR_RED;
+        ship_color = BATTLESHIP_PLAYER_2_COLOR;
     } else {
         task_console_printf("Invalid player ID: %d\n", ship->player_id);
         return false; // Invalid player ID
@@ -279,6 +270,9 @@ bool battleship_draw_ship(battleship_payload_t *ship){
                 task_console_printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row, ship->col+i);
                 return false;
             }
+            // Update internal board state
+            g_board_occupied[ship->row][ship->col+i] = true;
+            g_board_fill_color[ship->row][ship->col+i] = ship_color;
         }
         // Successfully drew the ship
         task_console_printf("Drew %s successfully at (%d, %d)\n",ship_name, ship->row, ship->col);
@@ -288,6 +282,9 @@ bool battleship_draw_ship(battleship_payload_t *ship){
                 task_console_printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row+i, ship->col);
                 return false;
             }
+            // Update internal board state
+            g_board_occupied[ship->row+i][ship->col] = true;
+            g_board_fill_color[ship->row+i][ship->col] = ship_color;
         }
         // Successfully drew the ship
         task_console_printf("Drew %s successfully at (%d, %d)\n", ship_name, ship->row, ship->col);
