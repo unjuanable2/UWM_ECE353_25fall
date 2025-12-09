@@ -20,6 +20,7 @@
 
  #include <stdint.h>
  #include <stdbool.h>
+ #include "task_console.h"
 
  #define LCD_CONSOLE_MAX_LINES 6
  #define LCD_CONSOLE_LINE_HEIGHT 40 // Height of each line in pixels

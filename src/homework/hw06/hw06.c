@@ -25,6 +25,7 @@
 #include "task_temp_sensor.h"
 #include "task_eeprom.h"
 #include "task_imu.h"
+#include "task_joystick.h"
 #include "leds.h"
 #include "buttons.h"
 #include "buzzer.h"
@@ -49,13 +50,31 @@ typedef struct{
     uint8_t I_am_player1; // 1 if I am player 1, 0 if I am player 2
     uint8_t first_game; // 1 If this is the first game, 0 otherwise
     
-    ///// For ship placement /////
+    ///////////////////////// For ship placement ////////////////////////////
     uint8_t GAME_STATE_PLACE_SHIPS_init; // 1 if first time entering PLACE_SHIPS state
     uint8_t num_ships_placed; // Number of my ships placed, 0 initially, max 5
     uint8_t PlaceShip_cursor_row;
     uint8_t PlaceShip_cursor_col;
     uint8_t PlaceShip_horizontal; // 1 = horizontal, 0 = vertical
     TickType_t PlaceShip_last_move_tick; // Tick count of last IMU movement
+
+    ///////////////////////////// For gameplay //////////////////
+    uint8_t GAME_STATE_MY_TURN_init; // 1 if first time entering MY_TURN state
+    uint8_t GamePlay_cursor_row;
+    uint8_t GamePlay_cursor_col;
+    uint8_t my_hits;
+    uint8_t my_misses;
+    uint8_t my_sunk;
+    //uint8_t GamePlay_game_over; // 1 if game over, 0 otherwise
+    // uint8_t GAME_STATE_OPP_TURN_init; // 1 if first time entering OPP_TURN state
+    // no need, since I don't need to enter this state again and again to adjust my cursor
+    uint8_t opponent_hits;
+    uint8_t opponent_misses;
+    uint8_t opponent_sunk;
+
+    ///////////////////////////// For game over //////////////////
+    uint8_t I_win; // 1 if I win, 0 if I lose
+    uint8_t OPP_win; // 1 if opponent wins, 0 if opponent loses
 
     game_state_t current_state;
     game_state_t next_state;
@@ -72,6 +91,9 @@ SemaphoreHandle_t Semaphore_SPI = NULL;
 
 EventGroupHandle_t ECE353_RTOS_Events;
 
+extern uint8_t g_last_fire_row_from_opponent;
+extern uint8_t g_last_fire_col_from_opponent;
+
 // Used to receive responses from external devices
 // Every member is device_response_msg_t
 QueueHandle_t Queue_System_Control_Responses;
@@ -80,6 +102,9 @@ QueueHandle_t Queue_System_Control_Responses;
 // Every member is lcd_cmd_status_t
 QueueHandle_t xQueue_LCD_response;
 
+// Used to receive joystick positions
+// defined in task_joystick.c
+extern QueueHandle_t Queue_Joystick;
 
 ///////////////////////// Used for ship placement ////////////////////////////
 static const battleship_type_t PlaceShip_ship_order[5] = {
@@ -170,12 +195,11 @@ void task_system_control(void *arg){
     task_console_printf("Starting System Control Task\r\n");
 
     /* Configure the IO Expander*/
-    //system_sensors_io_expander_write(Queue_System_Control_Responses, IOXP_ADDR_CONFIG, 0x80); //Set P7 as input, all others as outputs
+    system_sensors_io_expander_write(Queue_System_Control_Responses, IOXP_ADDR_CONFIG, 0x80); //Set P7 as input, all others as outputs
     // Write 0x1000_0000 to CONFIG register (0x03) to
     // set Pin7 as input and all others as outputs(Pin0-Pin6)
-
     /* Set the initial state of the LEDs*/
-    //system_sensors_io_expander_write(Queue_System_Control_Responses, IOXP_ADDR_OUTPUT_PORT, 0x7f); //Turn on LED0
+    //system_sensors_io_expander_write(Queue_System_Control_Responses, IOXP_ADDR_OUTPUT_PORT, 0x00);
     // Write value to OUTPUT PORT register (0x01) to 
     // turn on LED0: led_value = 0x0000_0001
     // turn on LED1: led_value = 0x0000_0010
@@ -192,10 +216,10 @@ void task_system_control(void *arg){
     char *hits_msg;
     char *misses_msg;
     EventBits_t game_state_events;
+    EventBits_t game_state_events_2;
     static game_info_t game_info;
     game_info.current_state = GAME_STATE_INIT;
     game_info.first_game = 1; // First game
-    
 
     ////////////////////////////////////////////////////////////////////////
     // clear board
@@ -240,24 +264,37 @@ void task_system_control(void *arg){
                 system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
                 vTaskDelay(pdMS_TO_TICKS(100));
                 ////////////////////////////////////////////////////////////////////////
-                // draw "hit 0"\n"miss 0"
+                // draw "Hits: 0" at (210, 0) 
                 ///////////////////////////////////////////////////////////////////////
-                // Configure lcd_msg to draw "Hits: 0" at (210, 40)
+                // Configure lcd_msg to draw "Hits: 0" at (210, 0)
                 hits_msg = pvPortMalloc(8);  // "Hits: 0" + '\0' = 8 字节
                 strcpy(hits_msg, "Hits: 0");
                 lcd_msg.payload.console.x_offset = 210;
-                lcd_msg.payload.console.y_offset = 40;
+                lcd_msg.payload.console.y_offset = 0;
                 lcd_msg.payload.console.message = hits_msg; 
                 lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
                 // Send the message to the LCD task
                 system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
                 vTaskDelay(pdMS_TO_TICKS(100));
                 ////////////////////////////////////////////////////////////////////////
-                // draw "Misses: 0" at (210, 80)
+                // draw "Misses: 0" at (210, 40)
                 ////////////////////////////////////////////////////////////////////////
-                // Configure lcd_msg to draw "Miss: 0" at (210, 80)
+                // Configure lcd_msg to draw "Miss: 0" at (210, 40)
                 misses_msg = pvPortMalloc(9);  // "Misses: 0" + '\0' = 9 bytes
                 strcpy(misses_msg, "Misses: 0");
+                lcd_msg.payload.console.x_offset = 210;
+                lcd_msg.payload.console.y_offset = 40;
+                lcd_msg.payload.console.message = misses_msg;
+                lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+                // Send the message to the LCD task
+                system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                vTaskDelay(pdMS_TO_TICKS(100));
+                ///////////////////////////////////////////////////////////////////////////
+                // draw "Sunk: 0" at (210, 80)
+                ///////////////////////////////////////////////////////////////////////////
+                // Configure lcd_msg to draw "Sunk: 0" at (210, 80)
+                misses_msg = pvPortMalloc(8);  // "Sunk: 0" + '\0' = 8 bytes
+                strcpy(misses_msg, "Sunk: 0");
                 lcd_msg.payload.console.x_offset = 210;
                 lcd_msg.payload.console.y_offset = 80;
                 lcd_msg.payload.console.message = misses_msg;
@@ -265,10 +302,19 @@ void task_system_control(void *arg){
                 // Send the message to the LCD task
                 system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
                 vTaskDelay(pdMS_TO_TICKS(100));
-                //////////////////////////////////////////////////////////////////////
-                // directly go to next state
-                //////////////////////////////////////////////////////////////////////
+                ////////////////////////////////////////////////////////////////////////////
+                // Initialize game state and directly go to next state
+                ///////////////////////////////////////////////////////////////////////////
+                game_info.my_hits = 0;
+                game_info.my_misses = 0;
+                game_info.my_sunk = 0;
+                game_info.opponent_hits = 0;
+                game_info.opponent_misses = 0;
+                game_info.opponent_sunk = 0;
+                game_info.I_win = 0;
+                game_info.OPP_win = 0;
                 game_info.next_state = GAME_STATE_DECIDE_PLAYER;
+                system_sensors_io_expander_write(Queue_System_Control_Responses, IOXP_ADDR_OUTPUT_PORT, 0x00); // turn off all LEDs
                 break;
             case GAME_STATE_DECIDE_PLAYER:
                 game_state_events = xEventGroupWaitBits(ECE353_RTOS_Events,
@@ -362,6 +408,7 @@ void task_system_control(void *arg){
                         if(ipc_send_game_control(IPC_GAME_CONTROL_ACK)){
                             game_info.GAME_STATE_PLACE_SHIPS_init = 1;
                             game_info.next_state = GAME_STATE_PLACE_SHIPS;
+                            task_console_printf("GAME_STATE_DECIDE_PLAYER: Sent IPC_GAME_CONTROL_ACK\r\n");
                         } else {
                             task_console_printf("GAME_STATE_DECIDE_PLAYER: Fail to send IPC game control ACK\r\n");
                         }
@@ -558,7 +605,7 @@ void task_system_control(void *arg){
                 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
                 // Everytime when entering GAME_STATE_PLACE_SHIPS, use SW1 to rotate ship and SW2 to confirm ship placement
                 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-                EventBits_t game_state_events = xEventGroupWaitBits(ECE353_RTOS_Events,
+                game_state_events = xEventGroupWaitBits(ECE353_RTOS_Events,
                     EVENT_BUTTON_SW1_PRESSED | EVENT_BUTTON_SW2_PRESSED,
                     pdTRUE, // Clear bits on exit
                     pdFALSE, // Wait for any bit
@@ -610,6 +657,7 @@ void task_system_control(void *arg){
                     // Send IPC_GAME_CONTROL_PLAYER_READY
                     if (ipc_send_game_control(IPC_GAME_CONTROL_PLAYER_READY)){
                         game_info.next_state = GAME_STATE_WAIT_READY;
+                        task_console_printf("GAME_STATE_PLACE_SHIPS: Sent IPC_GAME_CONTROL_PLAYER_READY\r\n");
                     } else {
                         task_console_printf("GAME_STATE_PLACE_SHIPS: Fail to send IPC_GAME_CONTROL_PLAYER_READY\r\n");
                     }
@@ -621,7 +669,7 @@ void task_system_control(void *arg){
                 // Wait for IPC_GAME_CONTROL_PLAYER_READY ipc packet from opponent
                 ////////////////////////////////////////////////////////////////////////////////////////////////
                 game_state_events = xEventGroupWaitBits(ECE353_RTOS_Events,
-                    EVENT_RX_IPC_GAME_CONTROL_PLAYER_READY ,
+                    EVENT_RX_IPC_GAME_CONTROL_PLAYER_READY,
                     pdTRUE, // Clear bits on exit
                     pdFALSE, // Wait for any bit
                     portMAX_DELAY);
@@ -637,33 +685,467 @@ void task_system_control(void *arg){
 
                     // Both players are ready, Player 1 starts first
                     if (game_info.I_am_player1) {
+                        game_info.GAME_STATE_MY_TURN_init = 1;
                         game_info.next_state = GAME_STATE_MY_TURN;
                     } else {
                         game_info.next_state = GAME_STATE_OPP_TURN;
                     }
                 }
+                ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                // display IOEXP LEDs to indicate opponent has 5 ships placed after ready
+                ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                system_sensors_io_expander_write(Queue_System_Control_Responses, IOXP_ADDR_OUTPUT_PORT,0x1F); // turn on first 5 LEDs to indicate opponent has placed 5 ships
+
                 break;
             case GAME_STATE_MY_TURN:
-                // - 显示 "Current Move: Yours"
-                // - 用摇杆选择目标格子 (Input_Control_05)
-                // - 按 SW1 发送 FIRE (ipc_send_fire(row, col))
-                // - 等 RESULT (MISS/HIT/SUNK)：
-                //      * 更新 game_info.hits / misses
-                //      * 更新右侧 "Hits: x" / "Misses: y"
-                //      * 如果对方所有船都被 SUNK -> GAME_OVER
-                //      * 否则发送 PASS_TURN，跳到 OPP_TURN
+                ///////////////////////////////////////////////////////////////////////////////////////////////
+                // 1. In every turn when first enter
+                ///////////////////////////////////////////////////////////////////////////////////////////////
+                if (game_info.GAME_STATE_MY_TURN_init == 1) {
+                    task_console_printf("GAME_STATE_MY_TURN: My turn to play.\r\n");
+                    ////////////////////////////////////////////////////////////////////
+                    // 1.1. draw "Your Turn" at (210, 120) and (210, 160)
+                    ////////////////////////////////////////////////////////////////////
+                    state_msg = pvPortMalloc(5);  // "Your" + '\0' = 5 bytes
+                    strcpy(state_msg, "Your");
+                    lcd_msg.payload.console.x_offset = 210;
+                    lcd_msg.payload.console.y_offset = 120;
+                    lcd_msg.payload.console.message = state_msg;
+                    lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+                    // Send the message to the LCD task
+                    system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                    vTaskDelay(pdMS_TO_TICKS(100));
+                    state_msg = pvPortMalloc(8);  // "Turn..." + '\0' = 8 bytes
+                    strcpy(state_msg, "Turn...");
+                    lcd_msg.payload.console.x_offset = 210;
+                    lcd_msg.payload.console.y_offset = 160;
+                    lcd_msg.payload.console.message = state_msg;
+                    lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+                    // Send the message to the LCD task
+                    system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                    vTaskDelay(pdMS_TO_TICKS(100));
+
+                    // 1.2. Initialize variables
+                    game_info.GamePlay_cursor_row = 0;
+                    game_info.GamePlay_cursor_col = 0;
+                    
+                    // 1.3. Draw initial cursor
+                    system_draw_new_cursor(xQueue_LCD_response, game_info.GamePlay_cursor_col, game_info.GamePlay_cursor_row,
+                        BATTLESHIP_CURSOR_COLOR, LCD_COLOR_BLACK);
+                    vTaskDelay(pdMS_TO_TICKS(100));
+                    task_console_printf("GAME_STATE_MY_TURN: Successfully drew initial cursor at (%d, %d)\r\n",
+                        game_info.GamePlay_cursor_row, game_info.GamePlay_cursor_col);
+
+                    // 1.4. clear any asserted events
+                    xEventGroupClearBits(ECE353_RTOS_Events, EVENT_BUTTON_SW1_PRESSED | EVENT_BUTTON_SW2_PRESSED);
+
+                    // 1.5.send IPC_GAME_CONTROL_PLAYER_ALIVE
+                    if (ipc_send_game_control(IPC_GAME_CONTROL_PLAYER_ALIVE)){
+                        task_console_printf("GAME_STATE_MY_TURN: Sent IPC_GAME_CONTROL_PLAYER_ALIVE\r\n");
+                    } else {
+                        task_console_printf("GAME_STATE_MY_TURN: Fail to send IPC_GAME_CONTROL_PLAYER_ALIVE\r\n");
+                    }
+
+                    game_info.GAME_STATE_MY_TURN_init = 0;
+                }
+                
+                ////////////////////////////////////////////////////////////////////////////////////////////
+                // 2. Use joystick to select target cell
+                ////////////////////////////////////////////////////////////////////////////////////////////
+                joystick_position_t joystick_pos;
+                if (xQueueReceive(Queue_Joystick, &joystick_pos, pdMS_TO_TICKS(100)) == pdTRUE) {
+                    uint8_t new_row = game_info.GamePlay_cursor_row;
+                    uint8_t new_col = game_info.GamePlay_cursor_col;
+                    // update cursor position based on joystick position
+                    switch (joystick_pos) {
+                        case JOYSTICK_POS_LEFT:
+                            if (game_info.GamePlay_cursor_col >= 1 && game_info.GamePlay_cursor_col <= 9) {
+                                new_col = game_info.GamePlay_cursor_col - 1;
+                            } // if at left edge, do nothing
+                            break;
+                        case JOYSTICK_POS_RIGHT:
+                            if (game_info.GamePlay_cursor_col >= 0 && game_info.GamePlay_cursor_col <= 8) {
+                                new_col = game_info.GamePlay_cursor_col + 1;
+                            } // if at right edge, do nothing
+                            break;
+                        case JOYSTICK_POS_UP:
+                            if (game_info.GamePlay_cursor_row >= 1 && game_info.GamePlay_cursor_row <= 9) {
+                                new_row = game_info.GamePlay_cursor_row - 1;
+                            } // if at top edge, do nothing
+                            break;
+                        case JOYSTICK_POS_DOWN:
+                            if (game_info.GamePlay_cursor_row >= 0 && game_info.GamePlay_cursor_row <= 8) {
+                                new_row = game_info.GamePlay_cursor_row + 1;
+                            } // if at bottom edge, do nothing
+                            break;
+                        case JOYSTICK_POS_LOWER_LEFT:
+                            if (game_info.GamePlay_cursor_row <= 8 && game_info.GamePlay_cursor_col >=1) {
+                                new_row = game_info.GamePlay_cursor_row + 1;
+                                new_col = game_info.GamePlay_cursor_col - 1;
+                            } // if at bottom or left edge, do nothing
+                            break;
+                        case JOYSTICK_POS_LOWER_RIGHT:
+                            if (game_info.GamePlay_cursor_row <= 8 && game_info.GamePlay_cursor_col <=8) {
+                                new_row = game_info.GamePlay_cursor_row + 1;
+                                new_col = game_info.GamePlay_cursor_col + 1;
+                            } // if at bottom or right edge, do nothing
+                            break;
+                        case JOYSTICK_POS_UPPER_LEFT:
+                            if (game_info.GamePlay_cursor_row >=1 && game_info.GamePlay_cursor_col >=1) {
+                                new_row = game_info.GamePlay_cursor_row - 1;
+                                new_col = game_info.GamePlay_cursor_col - 1;
+                            } // if at top or left edge, do nothing
+                            break;
+                        case JOYSTICK_POS_UPPER_RIGHT:
+                            if (game_info.GamePlay_cursor_row >=1 && game_info.GamePlay_cursor_col <=8) {
+                                new_row = game_info.GamePlay_cursor_row - 1;
+                                new_col = game_info.GamePlay_cursor_col + 1;
+                            } // if at top or right edge, do nothing
+                            break;
+                        case JOYSTICK_POS_CENTER:
+                        default:
+                            // do nothing
+                            break;
+                    }
+
+                    // draw cursor if position changed
+                    if (new_row != game_info.GamePlay_cursor_row || new_col != game_info.GamePlay_cursor_col) {
+                        task_console_printf("GAME_STATE_MY_TURN: Move cursor to (%d, %d)\r\n", new_row, new_col);
+
+                        // erase old cursor
+                        system_draw_new_cursor(xQueue_LCD_response, game_info.GamePlay_cursor_col, game_info.GamePlay_cursor_row,
+                            ((game_info.I_am_player1)? LCD_COLOR_BLUE : LCD_COLOR_RED), LCD_COLOR_BLACK);
+                        vTaskDelay(pdMS_TO_TICKS(100));
+
+                        // update cursor position
+                        game_info.GamePlay_cursor_row = new_row;
+                        game_info.GamePlay_cursor_col = new_col;
+                        // redraw cursor
+                        system_draw_new_cursor(xQueue_LCD_response, game_info.GamePlay_cursor_col, game_info.GamePlay_cursor_row,
+                            BATTLESHIP_CURSOR_COLOR, LCD_COLOR_BLACK);
+                        vTaskDelay(pdMS_TO_TICKS(100));
+                    }
+                }
+
+                ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                // 3. Use SW1 to confirm FIRE ipc packet and then send FIRE ipc packet
+                ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                game_state_events = xEventGroupWaitBits(ECE353_RTOS_Events,
+                    EVENT_BUTTON_SW1_PRESSED,
+                    pdTRUE, // Clear bits on exit
+                    pdFALSE, // Wait for any bit
+                    pdMS_TO_TICKS(100)); // Check every 100 ms
+                if (game_state_events & EVENT_BUTTON_SW1_PRESSED) {
+                    task_console_printf("GAME_STATE_MY_TURN: Confirm FIRE at (%d, %d)\r\n",
+                        game_info.GamePlay_cursor_row, game_info.GamePlay_cursor_col);
+                    
+                    // 3.1. clear any asserted events
+                    xEventGroupClearBits(ECE353_RTOS_Events, EVENT_BUTTON_SW1_PRESSED);
+                    
+                    // 3.2. send FIRE ipc packet
+                    if (ipc_send_fire(game_info.GamePlay_cursor_row, game_info.GamePlay_cursor_col)) {
+                        task_console_printf("GAME_STATE_MY_TURN: Sent FIRE ipc packet at (%d, %d)\r\n",
+                            game_info.GamePlay_cursor_row, game_info.GamePlay_cursor_col);
+                    } else {
+                        task_console_printf("GAME_STATE_MY_TURN: Failed to send FIRE ipc packet at (%d, %d)\r\n",
+                            game_info.GamePlay_cursor_row, game_info.GamePlay_cursor_col);
+                        break;
+                    }
+
+                    //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                    // 3.3. Wait for RESULT ipc packet from opponent
+                    //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                    game_state_events = xEventGroupWaitBits(ECE353_RTOS_Events,
+                        EVENT_RX_IPC_RESULT_MISS | EVENT_RX_IPC_RESULT_HIT | EVENT_RX_IPC_RESULT_SUNK,
+                        pdTRUE, // Clear bits on exit
+                        pdFALSE, // Wait for any bit
+                        portMAX_DELAY);
+                    if (game_state_events & EVENT_RX_IPC_RESULT_HIT) { // 3.3.1. If I HIT one of opponent's ship
+                        // update hits
+                        game_info.my_hits++;
+                        task_console_printf("GAME_STATE_MY_TURN: It's a HIT! Total hits now: %d\r\n", game_info.my_hits);
+
+                        // update "Hits: xx" on right side
+                        state_msg = pvPortMalloc(9); // "Hits: xx" + '\0' = 9 bytes
+                        if (state_msg != NULL) {
+                            snprintf(state_msg, 9, "Hits: %d", game_info.my_hits);
+                            lcd_msg.payload.console.x_offset = 210;
+                            lcd_msg.payload.console.y_offset = 0;
+                            lcd_msg.payload.console.message = state_msg;
+                            lcd_msg.payload.console.length = strlen(state_msg);
+                            system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                            vTaskDelay(pdMS_TO_TICKS(100));
+                        }
+
+                        // continue game
+                        // send PASS_TURN ipc packet
+                        if (ipc_send_game_control(IPC_GAME_CONTROL_PASS_TURN)) {
+                            task_console_printf("GAME_STATE_MY_TURN: Sent IPC_GAME_CONTROL_PASS_TURN. Switching to GAME_STATE_OPP_TURN.\r\n");
+                            game_info.GAME_STATE_MY_TURN_init = 1; // reset for next turn
+                            game_info.next_state = GAME_STATE_OPP_TURN;
+                        } else {
+                            task_console_printf("GAME_STATE_MY_TURN: Failed to send IPC_GAME_CONTROL_PASS_TURN ipc packet at (%d, %d)\r\n",
+                                game_info.GamePlay_cursor_row, game_info.GamePlay_cursor_col);
+                        }
+                    } else if (game_state_events & EVENT_RX_IPC_RESULT_MISS) { // 3.3.2. If I MISS 
+                        // update misses
+                        game_info.my_misses++;
+                        task_console_printf("GAME_STATE_MY_TURN: It's a MISS! Total misses now: %d\r\n", game_info.my_misses);
+
+                        // update "Misses:yy" on right side
+                        state_msg = pvPortMalloc(10);  // "Misses:yy" + '\0' = 10 bytes
+                        if (state_msg != NULL) {
+                            snprintf(state_msg, 10, "Misses:%d", game_info.my_misses);
+                            lcd_msg.payload.console.x_offset = 210;
+                            lcd_msg.payload.console.y_offset = 40;
+                            lcd_msg.payload.console.message = state_msg;
+                            lcd_msg.payload.console.length = strlen(state_msg);
+                            system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                            vTaskDelay(pdMS_TO_TICKS(100));
+                        }
+
+                        // continue game
+                        // send PASS_TURN ipc packet
+                        if (ipc_send_game_control(IPC_GAME_CONTROL_PASS_TURN)) {
+                            task_console_printf("GAME_STATE_MY_TURN: Sent IPC_GAME_CONTROL_PASS_TURN. Switching to GAME_STATE_OPP_TURN.\r\n");
+                            game_info.GAME_STATE_MY_TURN_init = 1; // reset for next turn
+                            game_info.next_state = GAME_STATE_OPP_TURN;
+                        } else {
+                            task_console_printf("GAME_STATE_MY_TURN: Failed to send IPC_GAME_CONTROL_PASS_TURN ipc packet at (%d, %d)\r\n",
+                                game_info.GamePlay_cursor_row, game_info.GamePlay_cursor_col);
+                        }
+                    } else if (game_state_events & EVENT_RX_IPC_RESULT_SUNK) { // 3.3.3. If I SUNK one of opponent's ship
+                        // update hits and sunk
+                        game_info.my_hits++;
+                        game_info.my_sunk++;
+                        task_console_printf("GAME_STATE_MY_TURN: You SUNK a ship! Total hits and sunk now: %d, %d\r\n", 
+                            game_info.my_hits, game_info.my_sunk);
+
+                        // update "Hits: xx" on right side
+                        state_msg = pvPortMalloc(9); // "Hits: xx" + '\0 = 9 bytes
+                        if (state_msg != NULL) {
+                            snprintf(state_msg, 9, "Hits: %d", game_info.my_hits);
+                            lcd_msg.payload.console.x_offset = 210;
+                            lcd_msg.payload.console.y_offset = 0;
+                            lcd_msg.payload.console.message = state_msg;
+                            lcd_msg.payload.console.length = strlen(state_msg);
+                            system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                            vTaskDelay(pdMS_TO_TICKS(100));
+                        }
+
+                        // update "Sunk: z" on right side
+                        state_msg = pvPortMalloc(8); // "Sunk: z" + '\0' = 8 bytes
+                        if (state_msg != NULL) {
+                            snprintf(state_msg, 8, "Sunk: %d", game_info.my_sunk);
+                            lcd_msg.payload.console.x_offset = 210;
+                            lcd_msg.payload.console.y_offset = 80;
+                            lcd_msg.payload.console.message = state_msg;
+                            lcd_msg.payload.console.length = strlen(state_msg);
+                            system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                            vTaskDelay(pdMS_TO_TICKS(100));
+                        }
+                        // Since I SUNK one of opponent's ship, change IOEXP LEDs to indicate opponent's remaining ships
+                        system_sensors_io_expander_write(Queue_System_Control_Responses, IOXP_ADDR_OUTPUT_PORT, 0x1f >> game_info.my_sunk);
+
+                        // If all opponent's 5 ships are sunk, I wins/ opponent loses
+                        if (game_info.my_sunk >= 5) {
+                            // wait for opponent's END_GAME ipc packet
+                            game_state_events_2 = xEventGroupWaitBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_END_GAME,
+                                pdTRUE, pdFALSE, portMAX_DELAY); // Clear bits on exit // Wait for any bit
+                            if (game_state_events_2 & EVENT_RX_IPC_GAME_CONTROL_END_GAME) {
+                                task_console_printf("GAME_STATE_MY_TURN: Received END_GAME from opponent. I WIN!\r\n");
+
+                                // clear any asserted events before moving to GAME_STATE_GAME_OVER
+                                xEventGroupClearBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_END_GAME);
+
+                                // move to GAME_STATE_GAME_OVER
+                                game_info.I_win = 1;
+                                game_info.next_state = GAME_STATE_GAME_OVER;
+                            }
+                        } else { // not all ships sunk yet, continue game
+                            // send PASS_TURN ipc packet
+                            if (ipc_send_game_control(IPC_GAME_CONTROL_PASS_TURN)) {
+                                task_console_printf("GAME_STATE_MY_TURN: Sent IPC_GAME_CONTROL_PASS_TURN. Switching to GAME_STATE_OPP_TURN.\r\n");
+                                game_info.GAME_STATE_MY_TURN_init = 1; // reset for next turn
+                                game_info.next_state = GAME_STATE_OPP_TURN;
+                            } else {
+                                task_console_printf("GAME_STATE_MY_TURN: Failed to send IPC_GAME_CONTROL_PASS_TURN ipc packet at (%d, %d)\r\n",
+                                    game_info.GamePlay_cursor_row, game_info.GamePlay_cursor_col);
+                            }
+                        }
+                    }
+                    // 3.3.4. clear any asserted events
+                    xEventGroupClearBits(ECE353_RTOS_Events, EVENT_RX_IPC_RESULT_MISS | EVENT_RX_IPC_RESULT_HIT | EVENT_RX_IPC_RESULT_SUNK);
+                    
+                    // 3.5. clear any asserted events
+                    xEventGroupClearBits(ECE353_RTOS_Events, EVENT_BUTTON_SW1_PRESSED);
+                }
                 break;
             case GAME_STATE_OPP_TURN:
-                // - 显示 "Current Move: Opponent"
-                // - 等对方的 FIRE 包（在 task_ipc_rx 里收到后，通知到这里）
-                // - 根据自己棋盘判断 MISS/HIT/SUNK，回发 RESULT
-                // - 如果自己所有船都被炸光 -> GAME_OVER
-                // - 否则对方 PASS_TURN 后再回到 MY_TURN
+                task_console_printf("GAME_STATE_OPP_TURN: Opponent's turn to play.\r\n");
+                ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                // 1. If this is the first time that we enter GAME_STATE_OPP_TURN
+                ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                // 1.1. Draw "Opponent's Turn" at (210, 120) and (210, 160)
+                state_msg = pvPortMalloc(9);  // "Opponen" + '\0' = 8 bytes
+                strcpy(state_msg, "Opponen");
+                lcd_msg.payload.console.x_offset = 210;
+                lcd_msg.payload.console.y_offset = 120;
+                lcd_msg.payload.console.message = state_msg;
+                lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+                // Send the message to the LCD task
+                system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                vTaskDelay(pdMS_TO_TICKS(100));
+                state_msg = pvPortMalloc(9);  // "t's Turn" + '\0' = 9 bytes
+                strcpy(state_msg, "t's Turn");
+                lcd_msg.payload.console.x_offset = 210;
+                lcd_msg.payload.console.y_offset = 160;
+                lcd_msg.payload.console.message = state_msg;
+                lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+                // Send the message to the LCD task
+                system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                vTaskDelay(pdMS_TO_TICKS(100));
+                
+                //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                // 2. Wait for opponent's FIRE ipc packet, process it and send RESULT ipc packet
+                //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                game_state_events = xEventGroupWaitBits(ECE353_RTOS_Events,
+                    EVENT_RX_IPC_FIRE,
+                    pdTRUE, // Clear bits on exit
+                    pdFALSE, // Wait for any bit
+                    portMAX_DELAY);
+                if (game_state_events & EVENT_RX_IPC_FIRE) {
+                    task_console_printf("GAME_STATE_OPP_TURN: Received FIRE ipc packet from opponent.\r\n");
+
+                    // 2.1. process FIRE based on own board
+                    battleship_box_status_t fire_result = battleship_handle_fire(g_last_fire_row_from_opponent, 
+                        g_last_fire_col_from_opponent, game_info.I_am_player1 ? 1 : 2);
+
+                    // 2.2. send RESULT ipc packet based on fire_result
+                    switch (fire_result) {
+                        case LCD_BOX_STATUS_HIT:
+                            game_info.opponent_hits++;
+                                
+                            if (ipc_send_result(IPC_RESULT_HIT)) {
+                                task_console_printf("GAME_STATE_OPP_TURN: Sent IPC_RESULT_HIT to opponent.\r\n");
+                            } else {
+                                task_console_printf("GAME_STATE_OPP_TURN: Failed to send IPC_RESULT_HIT to opponent.\r\n");
+                            }
+                            break;
+                        case LCD_BOX_STATUS_MISS:
+                            game_info.opponent_misses++;
+
+                            if (ipc_send_result(IPC_RESULT_MISS)) {
+                                task_console_printf("GAME_STATE_OPP_TURN: Sent IPC_RESULT_MISS to opponent.\r\n");
+                            } else {
+                                task_console_printf("GAME_STATE_OPP_TURN: Failed to send IPC_RESULT_MISS to opponent.\r\n");
+                            }
+                            break;
+                        case LCD_BOX_STATUS_EMPTY:
+                            game_info.opponent_sunk++;
+
+                            if (ipc_send_result(IPC_RESULT_SUNK)) {
+                                task_console_printf("GAME_STATE_OPP_TURN: Sent IPC_RESULT_SUNK to opponent.\r\n");
+                            } else {
+                                task_console_printf("GAME_STATE_OPP_TURN: Failed to send IPC_RESULT_SUNK to opponent.\r\n");
+                            }
+                            break;
+                        default:
+                            task_console_printf("GAME_STATE_OPP_TURN: Invalid fire_result received from battleship_handle_fire().\r\n");
+                            break;
+                    }
+                    
+                    // 2.3. check if all my own ships are sunk
+                    if (game_info.opponent_sunk >= 5) {
+                        task_console_printf("GAME_STATE_OPP_TURN: All my ships are sunk. I LOSE!\r\n");
+
+                        // send END_GAME ipc packet to opponent
+                        if (ipc_send_game_control(IPC_GAME_CONTROL_END_GAME)){
+                            task_console_printf("GAME_STATE_OPP_TURN: Sent IPC_GAME_CONTROL_END_GAME to opponent.\r\n");
+                        } else {
+                            task_console_printf("GAME_STATE_OPP_TURN: Fail to send IPC_GAME_CONTROL_END_GAME to opponent.\r\n");
+                        }
+
+                        // move to GAME_STATE_GAME_OVER
+                        game_info.OPP_win =  1;
+                        game_info.next_state = GAME_STATE_GAME_OVER;
+                    } else {
+                        /*
+                        // Not all ships are sunk, wait for PASS_TURN ipc packet from opponent
+                        task_console_printf("GAME_STATE_OPP_TURN: Waiting for opponent's PASS_TURN...\r\n");
+                        game_state_events_2 = xEventGroupWaitBits(ECE353_RTOS_Events,
+                            EVENT_RX_IPC_GAME_CONTROL_PASS_TURN,
+                            pdTRUE, // Clear bits on exit
+                            pdFALSE, // Wait for any bit
+                            portMAX_DELAY);
+                        if (game_state_events_2 & EVENT_RX_IPC_GAME_CONTROL_PASS_TURN) {
+                            task_console_printf("GAME_STATE_OPP_TURN: Received PASS_TURN from opponent. Switching to GAME_STATE_MY_TURN.\r\n");*/
+                            game_info.GAME_STATE_MY_TURN_init = 1; // set for next my turn
+                            game_info.next_state = GAME_STATE_MY_TURN;
+                        //}
+
+                        // clear any asserted events
+                        //xEventGroupClearBits(ECE353_RTOS_Events, EVENT_RX_IPC_GAME_CONTROL_PASS_TURN);
+                    }
+
+                    // 2.4. clear any asserted events
+                    xEventGroupClearBits(ECE353_RTOS_Events, EVENT_RX_IPC_FIRE);
+                }
                 break;
             case GAME_STATE_GAME_OVER:
-                // - 显示 Winner/Loser
-                // - 失败方发 IPC_GAME_CONTROL_END_GAME (Communication_Flow_05)
-                // - 任意一方按 SW1 发送 NEW_GAME，重新开始一局
+                task_console_printf("GAME_STATE_GAME_OVER: Game Over.\r\n");
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                // 1. Display WIN/LOSE message based on game_info.I_win / game_info.OPP_win at (210, 120) and (210, 160)
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                if (game_info.I_win && !game_info.OPP_win) {
+                    // Draw "WIN" message
+                    state_msg = pvPortMalloc(4);  // "YOU" + '\0' = 4 bytes
+                    strcpy(state_msg, "YOU");
+                    lcd_msg.payload.console.x_offset = 210;
+                    lcd_msg.payload.console.y_offset = 120;
+                    lcd_msg.payload.console.message = state_msg;
+                    lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+                    // Send the message to the LCD task
+                    system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                    vTaskDelay(pdMS_TO_TICKS(100));
+
+                    // Draw "WIN" message
+                    state_msg = pvPortMalloc(4);  // "WIN" + '\0' = 4 bytes
+                    strcpy(state_msg, "WIN");
+                    lcd_msg.payload.console.x_offset = 210;
+                    lcd_msg.payload.console.y_offset = 160;
+                    lcd_msg.payload.console.message = state_msg;
+                    lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+                    // Send the message to the LCD task
+                    system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                    vTaskDelay(pdMS_TO_TICKS(100));
+                } else if (!game_info.I_win && game_info.OPP_win) {
+                    // Draw "WIN" message
+                    state_msg = pvPortMalloc(4);  // "YOU" + '\0' = 4 bytes
+                    strcpy(state_msg, "YOU");
+                    lcd_msg.payload.console.x_offset = 210;
+                    lcd_msg.payload.console.y_offset = 120;
+                    lcd_msg.payload.console.message = state_msg;
+                    lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+                    // Send the message to the LCD task
+                    system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                    vTaskDelay(pdMS_TO_TICKS(100));
+
+                    // Draw "LOSE" message
+                    state_msg = pvPortMalloc(5);  // "LOSE" + '\0' = 5 bytes
+                    strcpy(state_msg, "LOSE");
+                    lcd_msg.payload.console.x_offset = 210;
+                    lcd_msg.payload.console.y_offset = 160;
+                    lcd_msg.payload.console.message = state_msg;
+                    lcd_msg.payload.console.length = strlen(lcd_msg.payload.console.message);
+                    // Send the message to the LCD task
+                    system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
+                    vTaskDelay(pdMS_TO_TICKS(100));
+                }
+                
+                // 2. go back to GAME_STATE_INIT after some delay
+                vTaskDelay(pdMS_TO_TICKS(5000));
+                game_info.next_state = GAME_STATE_INIT;
                 break;
             default:
                 game_info.next_state = GAME_STATE_INIT;
@@ -800,6 +1282,20 @@ void app_main(void){
         CY_ASSERT(0);
     }
 
+    // Initialize the Joystick Task
+    if(!task_joystick_init()){
+        printf("Joystick Task initialization failed!\n\r");
+        for(int i = 0; i < 10000; i++);
+        CY_ASSERT(0);
+    }
+
+    // Initialize the IO Expander Task
+    if(!task_io_expander_resources_init(&Semaphore_I2C, I2C_Obj)){
+        printf("IO Expander Task initialization failed!\n\r");
+        for(int i = 0; i < 10000; i++);
+        CY_ASSERT(0);
+    }
+    
     printf("All tasks initialized successfully!\n\r");
 
     /*
@@ -815,11 +1311,6 @@ void app_main(void){
         CY_ASSERT(0);
     }
 
-    if(!task_io_expander_resources_init(&Semaphore_I2C, I2C_Obj)){
-        printf("IO Expander Task initialization failed!\n\r");
-        for(int i = 0; i < 10000; i++);
-        CY_ASSERT(0);
-    }
     */
 
     /* Start the scheduler*/

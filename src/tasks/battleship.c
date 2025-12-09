@@ -20,11 +20,17 @@
 
 // true = this cell already has a ship drawn on it
 static bool g_board_occupied[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
-// border color of this cell
+
+// border color of this cell:
 static uint32_t g_board_border_color[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
 // fill color of this cell
 static uint32_t g_board_fill_color[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
- 
+
+// ship type of this cell
+static battleship_type_t g_board_ship_type[BATTLESHIP_GRID_ROWS][BATTLESHIP_GRID_COLS];
+// how many cells of this ship are left un-hit: 0->CARRIER, 1->BATTLESHIP, 2->CRUISER, 3->SUBMARINE, 4->DESTROYER
+static uint8_t g_ship_cells_left[5];
+
 
 /**
  * @brief Get the coordinates of a box on the LCD screen.
@@ -104,8 +110,23 @@ bool battleship_draw_game_board(uint8_t player_id){
                 BATTLESHIP_BOX_HEIGHT - BATTLESHIP_BORDER_WIDTH, // height
                 LCD_COLOR_BLACK, // fill color
                 false); // not centered
+            // Initialize the fill color of this cell
+            g_board_fill_color[row][col] = LCD_COLOR_BLACK;
+
+            // Initialize the occupied status (if this cell has a ship)
+            g_board_occupied[row][col] = false;
+
+            // Initialize the ship type of this cell
+            g_board_ship_type[row][col] = BATTLESHIP_TYPE_NONE;
         }
     }
+
+    // Initialize ship cells left
+    g_ship_cells_left[0] = 5; // Carrier
+    g_ship_cells_left[1] = 4; // Battleship
+    g_ship_cells_left[2] = 3; // Cruiser
+    g_ship_cells_left[3] = 3; // Submarine
+    g_ship_cells_left[4] = 2; // Destroyer
 
     return true;
 }
@@ -269,10 +290,12 @@ bool battleship_draw_ship(battleship_payload_t *ship){
             if(!battleship_draw_cursor(ship->col+i, ship->row, ship_color, ship_color)){
                 task_console_printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row, ship->col+i);
                 return false;
+            } else {
+                // Update internal board state
+                g_board_occupied[ship->row][ship->col+i] = true;
+                g_board_fill_color[ship->row][ship->col+i] = ship_color;
+                g_board_ship_type[ship->row][ship->col+i] = ship->type;
             }
-            // Update internal board state
-            g_board_occupied[ship->row][ship->col+i] = true;
-            g_board_fill_color[ship->row][ship->col+i] = ship_color;
         }
         // Successfully drew the ship
         task_console_printf("Drew %s successfully at (%d, %d)\n",ship_name, ship->row, ship->col);
@@ -292,6 +315,110 @@ bool battleship_draw_ship(battleship_payload_t *ship){
 
     return true;
 }
+
+
+/**
+ * @brief handle received FIRE ipc packet
+ * 
+ */
+battleship_box_status_t battleship_handle_fire(uint8_t row, uint8_t col, uint8_t player_id){
+    //////////////////////////////////////////////////////////////////////////////////////////
+    // 1. If received invalid row/col, treat as MISS
+    //////////////////////////////////////////////////////////////////////////////////////////
+    if (row < 0 ||row >= BATTLESHIP_GRID_ROWS || col < 0 || col >= BATTLESHIP_GRID_COLS){
+        return LCD_BOX_STATUS_MISS;
+    }
+
+    //////////////////////////////////////////////////////////////////////////////////////////
+    // 2. If there is no ship in this cell
+    //////////////////////////////////////////////////////////////////////////////////////////
+    if(!g_board_occupied[row][col]){
+        // Mark this cell as miss by changing its fill color to white
+        g_board_fill_color[row][col] = LCD_COLOR_WHITE;
+        // Draw this cell white as miss
+        lcd_coord_t coord;
+        if(!battleship_get_box_coordinates(&coord, col, row)){
+            return false; // Failed to get box coordinates
+        }
+        lcd_draw_rectangle(
+            coord.x + BATTLESHIP_BORDER_WIDTH/2, // x_start
+            coord.y + BATTLESHIP_BORDER_WIDTH/2, // y_start
+            BATTLESHIP_BOX_WIDTH - BATTLESHIP_BORDER_WIDTH, // width
+            BATTLESHIP_BOX_HEIGHT - BATTLESHIP_BORDER_WIDTH, // height
+            LCD_COLOR_WHITE, // fill color
+            false); // not centered
+
+        return LCD_BOX_STATUS_MISS; // Miss
+    } 
+    
+    ///////////////////////////////////////////////////////////////////////////////////////////////
+    // 3. If there is a ship in this cell： The opponent hit my ship
+    ///////////////////////////////////////////////////////////////////////////////////////////////
+    // Mark this cell as hit by changing its fill color based on player ID
+    g_board_fill_color[row][col] = (player_id == 1) ? BATTLESHIP_PLAYER_2_COLOR : BATTLESHIP_PLAYER_1_COLOR;
+    // Draw this cell red as hit
+    lcd_coord_t coord;
+    if(!battleship_get_box_coordinates(&coord, col, row)){
+        return false; // Failed to get box coordinates
+    }
+    lcd_draw_rectangle(
+        coord.x + BATTLESHIP_BORDER_WIDTH/2, // x_start
+        coord.y + BATTLESHIP_BORDER_WIDTH/2, // y_start
+        BATTLESHIP_BOX_WIDTH - BATTLESHIP_BORDER_WIDTH, // width
+        BATTLESHIP_BOX_HEIGHT - BATTLESHIP_BORDER_WIDTH, // height
+        (player_id == 1) ? BATTLESHIP_PLAYER_2_COLOR : BATTLESHIP_PLAYER_1_COLOR, // fill color
+        false); // not centered
+    
+    // Decrement the ship cells left counter
+    battleship_type_t ship_type = g_board_ship_type[row][col];
+    switch(ship_type){
+        case BATTLESHIP_TYPE_CARRIER:
+            g_ship_cells_left[0]--;
+            // Check if this ship is sunk
+            if (g_ship_cells_left[0] == 0) {
+                task_console_printf("Your Carrier (ship 1) has been sunk!\n");
+                return LCD_BOX_STATUS_EMPTY;
+            }
+            break;
+        case BATTLESHIP_TYPE_BATTLESHIP:
+            g_ship_cells_left[1]--;
+            // Check if this ship is sunk
+            if (g_ship_cells_left[1] == 0) {
+                task_console_printf("Your Battleship (ship 2) has been sunk!\n");
+                return LCD_BOX_STATUS_EMPTY;
+            }
+            break;
+        case BATTLESHIP_TYPE_CRUISER:
+            g_ship_cells_left[2]--;
+            // Check if this ship is sunk
+            if (g_ship_cells_left[2] == 0) {
+                task_console_printf("Your Cruiser (ship 3) has been sunk!\n");
+                return LCD_BOX_STATUS_EMPTY;
+            }
+            break;
+        case BATTLESHIP_TYPE_SUBMARINE:
+            g_ship_cells_left[3]--;
+            // Check if this ship is sunk
+            if (g_ship_cells_left[3] == 0) {
+                task_console_printf("Your Submarine (ship 4) has been sunk!\n");
+                return LCD_BOX_STATUS_EMPTY;
+            }
+            break;
+        case BATTLESHIP_TYPE_DESTROYER:
+            g_ship_cells_left[4]--;
+            // Check if this ship is sunk
+            if (g_ship_cells_left[4] == 0) {
+                task_console_printf("Your Destroyer (ship 5) has been sunk!\n");
+                return LCD_BOX_STATUS_EMPTY;
+            }
+            break;
+        default:
+            break;
+    }
+    // If the ship is not sunk yet
+    return LCD_BOX_STATUS_HIT;
+}
+
 
 /**
  * @brief Sends a message to draw all valid ships on the LCD. 

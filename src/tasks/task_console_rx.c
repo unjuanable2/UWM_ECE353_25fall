@@ -196,6 +196,28 @@ void task_console_rx(void *param){
             ipc_send_game_control(IPC_GAME_CONTROL_NEW_GAME);
         } else if (strcasecmp(buf_token1, "TX_IPC_GAME_CONTROL_PLAYER_READY") == 0){
             ipc_send_game_control(IPC_GAME_CONTROL_PLAYER_READY);
+        } else if (strcasecmp(buf_token1, "TX_IPC_RESULT_MISS") == 0){
+            ipc_send_result(IPC_RESULT_MISS);
+        } else if (strcasecmp(buf_token1, "TX_IPC_RESULT_HIT") == 0){
+            ipc_send_result(IPC_RESULT_HIT);
+        } else if (strcasecmp(buf_token1, "TX_IPC_RESULT_SUNK") == 0){
+            ipc_send_result(IPC_RESULT_SUNK);
+        } else if (strcasecmp(buf_token1, "fire") == 0){ // Usage: "fire ROW COL"
+            // buf_token2 is ROW
+            char *buf_token2 = strtok(NULL, " \t\r\n");
+            // buf_token3 is COL
+            char *buf_token3 = strtok(NULL, " \t\r\n");
+            if (buf_token2 == NULL || buf_token3 == NULL){
+                task_console_printf("Invalid FIRE command format.\r\n");
+                continue;
+            }
+            // Parse row and column values
+            uint8_t row = (uint8_t)strtoul(buf_token2, NULL, 10);
+            uint8_t col = (uint8_t)strtoul(buf_token3, NULL, 10);
+            // Send FIRE ipc packet
+            ipc_send_fire(row, col);
+        } else if (strcasecmp(buf_token1, "TX_IPC_GAME_CONTROL_END_GAME") == 0){
+            ipc_send_game_control(IPC_GAME_CONTROL_END_GAME);
         }
 
         // Invalid command received

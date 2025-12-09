@@ -59,6 +59,7 @@
     // 如果当前 x 坐标加上字符宽度超过屏幕边界，就直接返回 false
     if(*x + bitmap_width > 320)
     {
+        task_console_printf("Character does not fit on the screen\n");
         return false; // Character does not fit on the screen
     }
 

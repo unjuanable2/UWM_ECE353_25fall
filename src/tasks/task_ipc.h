@@ -22,6 +22,7 @@
 #include "drivers.h"
 #include "portmacro.h"
 #include "rtos_events.h"
+#include "battleship.h"
 
 // IPC 任务的堆栈大小、优先级
 // 用于 两个 FreeRTOS task：一个 TX 发送任务，一个 RX 处理任务
@@ -91,7 +92,6 @@ typedef struct{
     // If they match, the packet is valid. If not, the packet is invalid
 } ipc_packet_t; // Total size = 5 bytes
 
-
 ///////////////////////////////////////////////////////////////////
 // defined in task_ipc.c                                         //
 ///////////////////////////////////////////////////////////////////
@@ -124,7 +124,6 @@ extern TaskHandle_t TaskHandle_IPC_Tx;
 extern circular_buffer_t *circular_buffer_ipc_tx;
 
 bool task_ipc_resources_init_tx(void); 
-
 
 ///////////////////////////////////////////////////////////////////
 // defined in task_ipc_rx.c                                      //
