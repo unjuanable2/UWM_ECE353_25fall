@@ -280,7 +280,7 @@ void task_system_control(void *arg){
                 // draw "Misses: 0" at (210, 40)
                 ////////////////////////////////////////////////////////////////////////
                 // Configure lcd_msg to draw "Miss: 0" at (210, 40)
-                misses_msg = pvPortMalloc(9);  // "Misses: 0" + '\0' = 9 bytes
+                misses_msg = pvPortMalloc(10);  // "Misses: 0" + '\0' = 10 bytes
                 strcpy(misses_msg, "Misses: 0");
                 lcd_msg.payload.console.x_offset = 210;
                 lcd_msg.payload.console.y_offset = 40;
@@ -515,7 +515,7 @@ void task_system_control(void *arg){
                 // Send the message to the LCD task
                 system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
                 vTaskDelay(pdMS_TO_TICKS(100));
-                state_msg = pvPortMalloc(8);  // "p1: size5" + '\0' = 8 bytes
+                state_msg = pvPortMalloc(10);  // "p1: size5" + '\0' = 10 bytes
                 if (game_info.num_ships_placed == 0) {
                     strcpy(state_msg, "p1: size5");
                 } else if (game_info.num_ships_placed == 1) {
@@ -816,7 +816,7 @@ void task_system_control(void *arg){
                         // erase old cursor
                         system_draw_new_cursor(xQueue_LCD_response, game_info.GamePlay_cursor_col, game_info.GamePlay_cursor_row,
                             ((game_info.I_am_player1)? LCD_COLOR_BLUE : LCD_COLOR_RED), LCD_COLOR_BLACK);
-                        vTaskDelay(pdMS_TO_TICKS(100));
+                        //vTaskDelay(pdMS_TO_TICKS(100));
 
                         // update cursor position
                         game_info.GamePlay_cursor_row = new_row;
@@ -824,7 +824,7 @@ void task_system_control(void *arg){
                         // redraw cursor
                         system_draw_new_cursor(xQueue_LCD_response, game_info.GamePlay_cursor_col, game_info.GamePlay_cursor_row,
                             BATTLESHIP_CURSOR_COLOR, LCD_COLOR_BLACK);
-                        vTaskDelay(pdMS_TO_TICKS(100));
+                        //vTaskDelay(pdMS_TO_TICKS(100));
                     }
                 }
 
@@ -1277,13 +1277,6 @@ void app_main(void){
     // Initialize the IMU Task
     if(!task_imu_resources_init(&Semaphore_SPI, SPI_Obj, PIN_SPI_IMU_CS)){
         printf("IMU Task initialization failed!\n\r");
-        for(int i = 0; i < 10000; i++);
-        CY_ASSERT(0);
-    }
-
-    // Initialize the button Task
-    if(!task_button_init()){
-        printf("Button Task initialization failed!\n\r");
         for(int i = 0; i < 10000; i++);
         CY_ASSERT(0);
     }
