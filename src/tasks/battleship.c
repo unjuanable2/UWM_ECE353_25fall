@@ -304,10 +304,12 @@ bool battleship_draw_ship(battleship_payload_t *ship){
             if(!battleship_draw_cursor(ship->col, ship->row+i, ship_color, ship_color)){
                 task_console_printf("Failed to draw %s at (%d, %d)\n", ship_name, ship->row+i, ship->col);
                 return false;
+            } else {
+                // Update internal board state
+                g_board_occupied[ship->row+i][ship->col] = true;
+                g_board_fill_color[ship->row+i][ship->col] = ship_color;
+                g_board_ship_type[ship->row+i][ship->col] = ship->type;
             }
-            // Update internal board state
-            g_board_occupied[ship->row+i][ship->col] = true;
-            g_board_fill_color[ship->row+i][ship->col] = ship_color;
         }
         // Successfully drew the ship
         task_console_printf("Drew %s successfully at (%d, %d)\n", ship_name, ship->row, ship->col);

@@ -311,6 +311,7 @@ void task_system_control(void *arg){
                 game_info.opponent_hits = 0;
                 game_info.opponent_misses = 0;
                 game_info.opponent_sunk = 0;
+                game_info.num_ships_placed = 0;
                 game_info.I_win = 0;
                 game_info.OPP_win = 0;
                 game_info.next_state = GAME_STATE_DECIDE_PLAYER;
@@ -514,7 +515,7 @@ void task_system_control(void *arg){
                 // Send the message to the LCD task
                 system_draw_message(xQueue_LCD_response, &lcd_msg.payload.console);
                 vTaskDelay(pdMS_TO_TICKS(100));
-                state_msg = pvPortMalloc(78);  // "p1: size5" + '\0' = 8 bytes
+                state_msg = pvPortMalloc(8);  // "p1: size5" + '\0' = 8 bytes
                 if (game_info.num_ships_placed == 0) {
                     strcpy(state_msg, "p1: size5");
                 } else if (game_info.num_ships_placed == 1) {
@@ -753,7 +754,7 @@ void task_system_control(void *arg){
                 // 2. Use joystick to select target cell
                 ////////////////////////////////////////////////////////////////////////////////////////////
                 joystick_position_t joystick_pos;
-                if (xQueueReceive(Queue_Joystick, &joystick_pos, pdMS_TO_TICKS(100)) == pdTRUE) {
+                if (xQueueReceive(Queue_Joystick, &joystick_pos, pdMS_TO_TICKS(10)) == pdTRUE) {
                     uint8_t new_row = game_info.GamePlay_cursor_row;
                     uint8_t new_col = game_info.GamePlay_cursor_col;
                     // update cursor position based on joystick position
@@ -979,6 +980,11 @@ void task_system_control(void *arg){
                     
                     // 3.5. clear any asserted events
                     xEventGroupClearBits(ECE353_RTOS_Events, EVENT_BUTTON_SW1_PRESSED);
+
+                    // 3.6 clear old cursor
+                    system_draw_new_cursor(xQueue_LCD_response, game_info.GamePlay_cursor_col, game_info.GamePlay_cursor_row,
+                        ((game_info.I_am_player1)? LCD_COLOR_BLUE : LCD_COLOR_RED), LCD_COLOR_BLACK);
+                    vTaskDelay(pdMS_TO_TICKS(100));
                 }
                 break;
             case GAME_STATE_OPP_TURN:

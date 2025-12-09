@@ -944,3 +944,9 @@
 472	692	1765271552820903124	build/ece353/Debug/mtb-example-ce240786-empty-app.elf	24648b398b44e55b
 54	423	1765271631560391124	/Users/wendelin_ou/ECE353/ece353-f25-jou32/build/Debug/local/src/homework/hw06/hw06.o	8262f9016aee6c33
 423	634	1765271631928852749	build/ece353/Debug/mtb-example-ce240786-empty-app.elf	24648b398b44e55b
+68	619	1765301625886620166	/Users/wendelin_ou/ECE353/ece353-f25-jou32/build/Debug/local/src/homework/hw06/hw06.o	8262f9016aee6c33
+619	982	1765301626438233999	build/ece353/Debug/mtb-example-ce240786-empty-app.elf	24648b398b44e55b
+76	471	1765302694048727832	/Users/wendelin_ou/ECE353/ece353-f25-jou32/build/Debug/local/src/tasks/battleship.o	47ad16d1be263056
+471	755	1765302694443778541	build/ece353/Debug/mtb-example-ce240786-empty-app.elf	24648b398b44e55b
+77	702	1765307217727185207	/Users/wendelin_ou/ECE353/ece353-f25-jou32/build/Debug/local/src/homework/hw06/hw06.o	8262f9016aee6c33
+702	985	1765307218352382291	build/ece353/Debug/mtb-example-ce240786-empty-app.elf	24648b398b44e55b
