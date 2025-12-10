@@ -25,7 +25,7 @@
         y_offset, // y_start
         320 - x_offset, // width
         LCD_CONSOLE_LINE_HEIGHT, // height
-        LCD_COLOR_BLACK, 
+        bg_color_based_on_light_sensor, 
         false);
 }
 
@@ -89,7 +89,7 @@ bool lcd_console_draw_string(lcd_console_payload_t *payload, uint8_t line){
     lcd_console_erase_line(x_offset, line);
     // Draw each character in the string
     for(uint8_t i = 0; i < payload->length; i++){
-        if(!lcd_console_draw_char(&x_offset, line*LCD_CONSOLE_LINE_HEIGHT, payload->message[i], LCD_COLOR_WHITE, LCD_COLOR_BLACK)){
+        if(!lcd_console_draw_char(&x_offset, line*LCD_CONSOLE_LINE_HEIGHT, payload->message[i], LCD_COLOR_YELLOW, bg_color_based_on_light_sensor)){
             vPortFree(payload->message); // Free the message memory
             return false; // Failed to draw character
         }

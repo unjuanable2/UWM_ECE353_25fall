@@ -32,6 +32,8 @@
 #define BATTLESHIP_LEFT_MARGIN  10 
 #define BATTLESHIP_TOP_MARGIN   20 
 
+extern uint32_t bg_color_based_on_light_sensor; // defined in hw06.c
+
 typedef enum{
     BATTLESHIP_TYPE_CARRIER, // 5 spaces
     BATTLESHIP_TYPE_BATTLESHIP, // 4 spaces
@@ -57,13 +59,13 @@ typedef struct{
     bool horizontal; // Orientation of the ship: true = horizontal, false = vertical
 } battleship_payload_t;
 
+void battleship_reset_OPP_TURN_board_state(void);
+void battleship_reset_MY_TURN_board_state(void);
 bool battleship_draw_game_board(uint8_t player_id);
-bool battleship_draw_ship(battleship_payload_t *ship);
-bool battleship_draw_cursor(uint8_t col, uint8_t row, uint32_t border_color, uint32_t fill_color);
-bool battleship_clear_cursor(uint8_t col, uint8_t row);
-
-// directly used in hw06.c
-battleship_box_status_t battleship_handle_fire(uint8_t row, uint8_t col, uint8_t player_id);
+bool battleship_PLACE_SHIP_draw_ship(battleship_payload_t *ship);
+bool battleship_OPP_TURN_draw_cursor(uint8_t col, uint8_t row, uint32_t border_color, uint32_t fill_color);
+battleship_box_status_t battleship_OPP_TURN_handle_fire(uint8_t row, uint8_t col, uint8_t player_id);
+bool battleship_MY_TURN_draw_cursor(uint8_t col, uint8_t row, uint32_t border_color, uint32_t fill_color);
 
 #endif // ECE353_FREERTOS
 

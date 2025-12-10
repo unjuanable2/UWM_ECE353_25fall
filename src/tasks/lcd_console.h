@@ -25,6 +25,7 @@
  #define LCD_CONSOLE_MAX_LINES 6
  #define LCD_CONSOLE_LINE_HEIGHT 40 // Height of each line in pixels
 
+ extern uint32_t bg_color_based_on_light_sensor; // defined in hw06.c
  typedef struct {
      uint16_t x_offset;
      uint16_t y_offset;

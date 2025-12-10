@@ -44,9 +44,7 @@ void task_joystick(void *arg){
     BaseType_t status;
 
     while(1){
-        // Delay for 500ms
-        vTaskDelay(pdMS_TO_TICKS(500));
-
+        vTaskDelay(pdMS_TO_TICKS(100)); // Poll every 100 ms
         /* 
         // Read the X and Y positions of the joystick 
         x_value = joystick_read_x();

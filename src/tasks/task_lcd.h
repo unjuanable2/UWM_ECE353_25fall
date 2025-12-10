@@ -18,11 +18,15 @@
 #include "rtos_events.h"
 #include "battleship.h"
 #include "lcd_console.h"
+#include "lcd-io.h"
+
+extern uint32_t bg_color_based_on_light_sensor; // defined in hw06.c
 
 typedef enum {
     LCD_CMD_CLEAR_SCREEN,
     LCD_CMD_DRAW_BOARD,
-    LCD_CMD_DRAW_TILE,
+    LCD_CMD_DRAW_MY_TURN_TILE,
+    LCD_CMD_DRAW_OPP_TURN_TILE,
     LCD_CMD_DRAW_SHIP,
     LCD_CONSOLE_DRAW_MESSAGE,
 } lcd_command_t;
@@ -57,8 +61,9 @@ bool task_lcd_init(void); /* LCD Task Initialization */
 
 bool system_draw_board(QueueHandle_t return_queue, uint8_t player_id);
 bool system_draw_message(QueueHandle_t return_queue, lcd_console_payload_t *console_payload);
-bool system_draw_cursor(QueueHandle_t return_queue, uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color);
-bool system_draw_ship_on_board(QueueHandle_t return_queue, battleship_payload_t *ship);
+bool system_MY_TURN_draw_new_cursor(QueueHandle_t return_queue, uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color);
+bool system_OPP_TURN_draw_new_cursor(QueueHandle_t return_queue, uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color);
+bool system_PLACE_SHIP_draw_ship(QueueHandle_t return_queue, battleship_payload_t *ship);
 
 #endif
 #endif /* TASK_LCD_H */

@@ -203,7 +203,7 @@ bool system_sensors_get_light(QueueHandle_t return_queue, uint16_t *ambient_ligh
     xQueueSend(Queue_Light_Sensor_Requests, &request_packet, portMAX_DELAY);
    
     /* Wait for the response from the light sensor task */
-    if(xQueueReceive(return_queue, &response_packet, pdMS_TO_TICKS(500)) == pdTRUE){
+    if(xQueueReceive(return_queue, &response_packet, portMAX_DELAY) == pdTRUE){
         //task_console_printf("Light Sensor Response Received\r\n");
         //printf("Light Sensor Response Received\r\n");
     } else {

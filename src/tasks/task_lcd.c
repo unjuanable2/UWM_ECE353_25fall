@@ -67,11 +67,32 @@ bool system_draw_message(QueueHandle_t return_queue, lcd_console_payload_t *cons
  * @brief provided to any other tasks which need to send messages (draw cursor according to col, row, border_color, fill_color) to the LCD gatekeeper task
  * 
  */
-bool system_draw_new_cursor(QueueHandle_t return_queue, uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color){
+bool system_MY_TURN_draw_new_cursor(QueueHandle_t return_queue, uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color){
     lcd_msg_t lcd_msg;
     lcd_cmd_status_t cmd_status;
 
-    lcd_msg.command = LCD_CMD_DRAW_TILE;
+    lcd_msg.command = LCD_CMD_DRAW_MY_TURN_TILE;
+    lcd_msg.payload.battleship.col = col;
+    lcd_msg.payload.battleship.row = row;
+    lcd_msg.payload.battleship.border_color = border_color;
+    lcd_msg.payload.battleship.fill_color = fill_color;
+    lcd_msg.response_queue = return_queue;
+    xQueueSend(xQueue_LCD, &lcd_msg, portMAX_DELAY);
+
+    // Wait for response
+    xQueueReceive(return_queue, &cmd_status, pdMS_TO_TICKS(50));
+    if(cmd_status != LCD_CMD_STATUS_SUCCESS){
+        task_console_printf("LCD_CMD_DRAW_TILE failed\n");
+        return false;
+    }
+    return true;
+}
+
+bool system_OPP_TURN_draw_new_cursor(QueueHandle_t return_queue, uint8_t col, uint8_t row, uint16_t border_color, uint16_t fill_color){
+    lcd_msg_t lcd_msg;
+    lcd_cmd_status_t cmd_status;
+
+    lcd_msg.command = LCD_CMD_DRAW_OPP_TURN_TILE;
     lcd_msg.payload.battleship.col = col;
     lcd_msg.payload.battleship.row = row;
     lcd_msg.payload.battleship.border_color = border_color;
@@ -92,7 +113,7 @@ bool system_draw_new_cursor(QueueHandle_t return_queue, uint8_t col, uint8_t row
  * @brief provided to any other tasks which need to send messages (draw ship according to ship payload) to the LCD gatekeeper task
  * 
  */
-bool system_draw_ship_on_board(QueueHandle_t return_queue, battleship_payload_t *ship){
+bool system_PLACE_SHIP_draw_ship(QueueHandle_t return_queue, battleship_payload_t *ship){
     lcd_msg_t lcd_msg;
     lcd_cmd_status_t cmd_status;
 
@@ -138,7 +159,7 @@ void task_lcd(void *pvParameters)
         
         switch(lcd_msg.command){
             case LCD_CMD_CLEAR_SCREEN:{
-                lcd_clear_screen(LCD_COLOR_BLACK); // Make the entire screen black
+                lcd_clear_screen(bg_color_based_on_light_sensor); // Make the entire screen black
                 // defined in lcd-io.c
                 cmd_status = LCD_CMD_STATUS_SUCCESS;
                 // return a status response via the sender's response queue
@@ -157,8 +178,22 @@ void task_lcd(void *pvParameters)
                 xQueueSend(lcd_msg.response_queue, &cmd_status, portMAX_DELAY);
                 break;
             }
-            case LCD_CMD_DRAW_TILE:{ // Draw the Battleship tile identified in the message
-                if(!battleship_draw_cursor(lcd_msg.payload.battleship.col, 
+            case LCD_CMD_DRAW_MY_TURN_TILE:{ // Draw the Battleship tile identified in the message
+                if(!battleship_MY_TURN_draw_cursor(lcd_msg.payload.battleship.col, 
+                    lcd_msg.payload.battleship.row,
+                    lcd_msg.payload.battleship.border_color,
+                    lcd_msg.payload.battleship.fill_color)){
+                    // defined in battleship.c
+                    cmd_status = LCD_CMD_STATUS_ERROR;
+                } else {
+                    cmd_status = LCD_CMD_STATUS_SUCCESS;
+                }
+                // return a status response via the sender's response queue
+                xQueueSend(lcd_msg.response_queue, &cmd_status, portMAX_DELAY);
+                break;
+            }
+            case LCD_CMD_DRAW_OPP_TURN_TILE:{ // Draw the Battleship tile identified in the message
+                if(!battleship_OPP_TURN_draw_cursor(lcd_msg.payload.battleship.col, 
                     lcd_msg.payload.battleship.row,
                     lcd_msg.payload.battleship.border_color,
                     lcd_msg.payload.battleship.fill_color)){
@@ -172,7 +207,7 @@ void task_lcd(void *pvParameters)
                 break;
             }
             case LCD_CMD_DRAW_SHIP:{ // Draw the Battleship rectangle identified in the message
-                if(!battleship_draw_ship(&lcd_msg.payload.battleship)){
+                if(!battleship_PLACE_SHIP_draw_ship(&lcd_msg.payload.battleship)){
                     // defined in battleship.c
                     cmd_status = LCD_CMD_STATUS_ERROR;
                 } else {
