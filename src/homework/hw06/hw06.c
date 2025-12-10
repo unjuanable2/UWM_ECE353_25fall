@@ -294,8 +294,7 @@ bool task_system_control_resources_init(void){
         configMINIMAL_STACK_SIZE*5,
         NULL,
         tskIDLE_PRIORITY + 1,
-        NULL) != pdPASS)
-    {
+        NULL) != pdPASS){
         return false;
     }
 
